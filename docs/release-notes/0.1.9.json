@@ -1,0 +1,5 @@
+{
+  "ko": "이전 모드의 빈 폴더 때문에 재설치가 계속 차단되던 문제와 숨은 실행 확인 버튼을 수정했습니다.",
+  "en": "Fix repeated install blocking from empty earlier-mod folders and keep migration confirmation buttons visible.",
+  "ja": "旧MODの空フォルダーによる再インストール拒否と、実行確認ボタンが見えない問題を修正しました。"
+}

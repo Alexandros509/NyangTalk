@@ -98,6 +98,29 @@ namespace NyangTalk.Tests
         }
 
         [Test("40-6,요청-이전모드")]
+        public static void EmptyEarlierModFoldersDoNotBlockTheNextInstallAfterParking()
+        {
+            var game = FakeGameWithEarlierMod();
+            var data = Ctx.NewDir("park-empty-folders");
+            var docs = new JsonDocumentStore(Path.Combine(data, "docs"));
+            var installer = new Installer(docs, Path.Combine(data, "install")) { IsGameRunning = () => false };
+            var parking = new ModParking(docs, Path.Combine(data, "parked-mods"));
+            parking.Owned = () => { var record = installer.LoadRecord(); return record == null ? Enumerable.Empty<string>() : record.Files.Select(f => f.RelativePath).ToList(); };
+            A.Eq(ParkOutcome.Done, parking.ParkAll(game).Outcome, "old files moved");
+            A.Eq(InstallOutcome.Done, installer.Install(game, FullPayload()).Outcome, "fresh connector installed");
+            var emptyPlugin = Path.Combine(game, @"BepInEx\plugins\EarlierChat\empty-data");
+            var emptyPatcher = Path.Combine(game, @"BepInEx\patchers\EarlierPatcher\empty-data");
+            Directory.CreateDirectory(emptyPlugin); Directory.CreateDirectory(emptyPatcher);
+            A.Eq(0, parking.Foreign(game).Count, "no old files remain, only empty directories");
+            var parked = parking.ParkAll(game);
+            A.True(parked.Outcome == ParkOutcome.Done || parked.Outcome == ParkOutcome.NothingToPark, "cleanup completed");
+            var installed = installer.Install(game, FullPayload());
+            A.Eq(InstallOutcome.NothingToDo, installed.Outcome, "empty old folders must not cause the same foreign-mod error after move-and-install: " + installed);
+            A.False(Directory.Exists(emptyPlugin) || Directory.Exists(emptyPatcher), "empty leftovers are removed");
+            A.True(File.Exists(Path.Combine(game, Installer.PluginDll)), "NyangTalk's connector is preserved");
+        }
+
+        [Test("40-6,요청-이전모드")]
         public static void RestoreNeverOverwritesAndChecksHashes()
         {
             var g = FakeGameWithEarlierMod();
@@ -190,6 +213,48 @@ namespace NyangTalk.Tests
                     A.True(f.Area.Content.Controls.OfType<Label>().Any(l => l.Text.StartsWith(rig.Host.Prefs.L("mods.parkConfirm"))), "the question in plain words, right below");
                     A.True(go.Visible, "and the button that does it");
                     A.True(File.Exists(Path.Combine(g, "winhttp.dll")) && Directory.Exists(Path.Combine(g, "BepInEx")), "nothing moved before the second click");
+                }
+            }
+        }
+
+        [Test("요청-이전모드,검토")]
+        public static void ParkConfirmationStaysVisibleInAShortSettingsWindow()
+        {
+            foreach (var language in new[] { "ko", "en", "ja" })
+            foreach (var fontSize in new[] { 8, 11, 16 })
+            using (var rig = new UiRig("park-confirm-viewport", 0))
+            {
+                rig.Host.Prefs.Settings.Set("ui.language", language);
+                rig.Host.Prefs.Settings.Set("screen.fontSize", fontSize);
+                var game = FakeGameWithEarlierMod();
+                rig.Host.Prefs.Settings.Set("link.gameDir", game);
+                var link = Shell.Link;
+                link.Game = new NotRunning();
+                link.Parking.GameRunning = () => false;
+                using (var settings = SettingsWindowTests.Open(rig, 560, 420))
+                {
+                    settings.ShowCategory("link");
+                    var buttons = settings.Area.Content.Controls.OfType<Button>().ToList();
+                    var park = buttons.Single(b => b.Text == rig.Host.Prefs.L("mods.park"));
+                    var confirm = buttons.Single(b => b.Text == rig.Host.Prefs.L("mods.parkGo"));
+                    settings.Area.EnsureVisible(park);
+                    park.PerformClick();
+                    System.Windows.Forms.Application.DoEvents();
+                    var visible = settings.Area.RectangleToClient(confirm.RectangleToScreen(confirm.ClientRectangle));
+                    A.True(settings.Area.ClientRectangle.Contains(visible), "the required second button must be visible after the first click: " + visible + " in " + settings.Area.ClientRectangle);
+                    A.True(settings.Area.Content.Controls.OfType<Label>().Any(l => l.Text.Contains(rig.Host.Prefs.L("mods.parkGo"))), "the notice explicitly names the second button");
+                    A.True(File.Exists(Path.Combine(game, "winhttp.dll")), "preview never moves or deletes files");
+                    A.Eq(ParkOutcome.Done, link.Parking.ParkAll(game).Outcome, "fixture now stores the fake earlier mod");
+                    settings.ShowCategory("link");
+                    buttons = settings.Area.Content.Controls.OfType<Button>().ToList();
+                    var restore = buttons.Single(b => b.Text == rig.Host.Prefs.L("mods.restore"));
+                    var restoreConfirm = buttons.Single(b => b.Text == rig.Host.Prefs.L("mods.restoreGo"));
+                    settings.Area.EnsureVisible(restore);
+                    restore.PerformClick();
+                    System.Windows.Forms.Application.DoEvents();
+                    visible = settings.Area.RectangleToClient(restoreConfirm.RectangleToScreen(restoreConfirm.ClientRectangle));
+                    A.True(settings.Area.ClientRectangle.Contains(visible), language + "/" + fontSize + ": restore confirmation is also visible");
+                    A.False(File.Exists(Path.Combine(game, "winhttp.dll")), "restore preview does not restore any files");
                 }
             }
         }

@@ -249,7 +249,13 @@ namespace NyangTalk.Adapters.GameLink
             List<string> files;
             try { files = Foreign(gameDir); }
             catch (InvalidDataException ex) { res.Outcome = ParkOutcome.Failed; res.Why = ex.Message; return res; }
-            if (files.Count == 0) { res.Outcome = ParkOutcome.NothingToPark; return res; }
+            if (files.Count == 0)
+            {
+                // The installer still sees empty plugin/patcher directories as foreign entries.
+                // A repeated move must remove those leftovers too, even when no file remains to archive.
+                if (CleanEmptyDirs(Path.Combine(gameDir, "BepInEx"), res)) res.Outcome = ParkOutcome.NothingToPark;
+                return res;
+            }
             var now = Now();
             var set = new ParkedSet { Folder = Path.Combine(_parkRoot, now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N").Substring(0, 6)), TimeUtc = now };
             var sets = Sets();
@@ -285,15 +291,29 @@ namespace NyangTalk.Adapters.GameLink
                     break;
                 }
             }
-            try { RemoveEmptyDirs(Path.Combine(gameDir, "BepInEx")); } catch (Exception) { }
+            CleanEmptyDirs(Path.Combine(gameDir, "BepInEx"), res);
             if (!Save(sets, new List<ParkedMod>())) { res.Outcome = ParkOutcome.Failed; res.Why = (res.Why == null ? "" : res.Why + "; ") + "record not saved"; }
             if (res.Outcome != ParkOutcome.Failed) res.Outcome = ParkOutcome.Done;
             return res;
         }
 
+        private static bool CleanEmptyDirs(string dir, ParkResult result)
+        {
+            try { RemoveEmptyDirs(dir); return true; }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                result.Outcome = ParkOutcome.Failed;
+                result.Why = (result.Why == null ? "" : result.Why + "; ") + "empty-folder cleanup: " + ex.Message;
+                return false;
+            }
+        }
+
         private static void RemoveEmptyDirs(string dir)
         {
             if (!Directory.Exists(dir)) return;
+            // Never traverse a junction or symbolic link while pruning empty folders.
+            if ((File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0) return;
             foreach (var d in Directory.GetDirectories(dir)) RemoveEmptyDirs(d);
             if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
         }

@@ -564,17 +564,17 @@ namespace NyangTalk.App
                 var curDis = LinkDisabled();
                 toggle.Visible = curDis.HasValue;
                 if (curDis.HasValue) toggle.Text = L(curDis == true ? "install.enable" : "install.disable");
-                parkResult.Text = text; page.SetNoteWarn(parkResult, failed); page.Relayout();
+                parkResult.Text = text; page.SetNoteWarn(parkResult, failed); page.Reveal(parkResult);
             };
             park = page.Button(L("mods.park"), () =>
             {
                 parkResult.Text = L("mods.parkConfirm") + (GameRunningCached() ? " " + L("mods.gameWillRestart") : ""); page.SetNoteWarn(parkResult, false);
-                parkGo.Visible = true; restoreGo.Visible = false; page.Relayout();
+                parkGo.Visible = true; restoreGo.Visible = false; page.Reveal(parkGo);
             }, "tip.mods.park");
             restore = page.Button(L("mods.restore"), () =>
             {
                 parkResult.Text = L("mods.restoreConfirm") + (GameRunningCached() ? " " + L("mods.gameWillRestart") : ""); page.SetNoteWarn(parkResult, false);
-                restoreGo.Visible = true; parkGo.Visible = false; page.Relayout();
+                restoreGo.Visible = true; parkGo.Visible = false; page.Reveal(restoreGo);
             }, "tip.mods.restore");
             parkGo = page.Button(L("mods.parkGo"), () =>
             {
@@ -983,11 +983,12 @@ namespace NyangTalk.App
                 return Installer.Install(d, LoadPayload());
             }, r =>
             {
-                if (parked != null && parked.Why != null) _host.AddLog("park: " + parked.Outcome + " " + parked.Why);
+                if (parked != null) _host.AddLog("park: " + parked.Outcome + " moved=" + parked.Moved.Count + (parked.Why == null ? "" : " " + parked.Why));
                 if (parked != null && parked.Outcome == ParkOutcome.Failed) return string.Format(L("mods.failed"), parked.Moved.Count, parked.Why ?? "?") + (parked.Folder != null ? " " + string.Format(L("mods.keptAt"), parked.Folder) : "");
                 if (IsFailure(r)) return ReinstallText(r) + (parked != null && parked.Moved.Count > 0 ? " " + L("mods.stillParked") : "");
                 KeptSetupProblem = false; ForeignModsBlocked = false;
-                return string.Format(L("mods.parkedInstalled"), parked == null ? 0 : parked.Moved.Count) + (r.Outcome == ReinstallOutcome.Relaunched ? " " + L("install.askedSteam") : "");
+                return (parked != null && parked.Moved.Count > 0 ? string.Format(L("mods.parkedInstalled"), parked.Moved.Count) : L("mods.noFilesInstalled"))
+                    + (r.Outcome == ReinstallOutcome.Relaunched ? " " + L("install.askedSteam") : "");
             }, done);
         }
 
@@ -1005,7 +1006,7 @@ namespace NyangTalk.App
                 return back.Outcome == ParkOutcome.Done || back.Outcome == ParkOutcome.NothingToPark ? new InstallResult { Outcome = InstallOutcome.Done } : new InstallResult { Outcome = InstallOutcome.Failed, Reasons = { back.Why ?? string.Join(", ", back.Skipped) } };
             }, r =>
             {
-                if (back != null && (back.Why != null || back.Skipped.Count > 0)) _host.AddLog("restore: " + back.Outcome + " " + back.Why + " " + string.Join(", ", back.Skipped));
+                if (back != null) _host.AddLog("restore: " + back.Outcome + " moved=" + back.Moved.Count + " " + back.Why + " " + string.Join(", ", back.Skipped));
                 if (back == null) return ReinstallText(r);   // the connector could not be removed
                 if (back.Outcome != ParkOutcome.Done && back.Outcome != ParkOutcome.NothingToPark)
                     return string.Format(L("mods.restoreFailed"), back.Moved.Count, back.Why ?? string.Join(", ", back.Skipped.Take(3)) + (back.Skipped.Count > 3 ? " …" : "")) + (back.Folder != null ? " " + string.Format(L("mods.keptAt"), back.Folder) : "");

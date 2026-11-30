@@ -759,6 +759,14 @@ namespace NyangTalk.App
 
         public void Relayout() { var area = _form.Area; if (area != null) area.SetContentHeight(Layout(area.ContentWidth)); }
 
+        /// <summary>Keep newly revealed confirmations and operation results inside the settings viewport.</summary>
+        public void Reveal(Control control)
+        {
+            Relayout();
+            var area = _form.Area;
+            if (area != null && control != null && !control.IsDisposed) area.EnsureVisible(control);
+        }
+
         /// <summary>Puts current values into the editors (changes made elsewhere, e.g. the window dragged to a new size).</summary>
         public void Sync()
         {
