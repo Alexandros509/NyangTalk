@@ -3,11 +3,13 @@ using System;
 namespace NyangTalk.Domain.Conversation
 {
     public enum NotifyMode { Off = 0, Flash = 1, FlashAndBadge = 2 }
+    public enum NotifyContent { Both = 0, Text = 1, Emote = 2 }
 
     /// <summary>New-message notification rules (70-SPEC 1장). No composing or read indicators exist anywhere (01-OVERVIEW 3장).</summary>
     public sealed class UnreadTracker
     {
         public NotifyMode Mode = NotifyMode.FlashAndBadge;
+        public NotifyContent Content = NotifyContent.Both;
         private int _unread;
         private bool _flashing;
 
@@ -15,16 +17,16 @@ namespace NyangTalk.Domain.Conversation
         public bool Flashing { get { return Mode != NotifyMode.Off && _flashing; } }
 
         /// <summary>Only other people's normal text and emotes notify; never mine, meows or initial history.</summary>
-        public static bool IsNotifiable(ChatMessage m, bool isInitialLoad)
+        public static bool IsNotifiable(ChatMessage m, bool isInitialLoad, NotifyContent content = NotifyContent.Both)
         {
             if (isInitialLoad || m == null || m.IsMine) return false;
             if (MeowCatalog.IsMeow(m)) return false;
-            return true;
+            return m.IsEmote ? content != NotifyContent.Text : content != NotifyContent.Emote;
         }
 
         public void OnMessage(ChatMessage m, bool isInitialLoad, bool windowActive, bool atBottom)
         {
-            if (!IsNotifiable(m, isInitialLoad)) return;
+            if (!IsNotifiable(m, isInitialLoad, Content)) return;
             if (windowActive && atBottom) return; // already read
             if (Mode == NotifyMode.Off) return;
             _unread++;

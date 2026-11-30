@@ -31,6 +31,7 @@ namespace NyangTalk.Domain.Preferences
             T("set.people.colorMode", "사람별 색", "Per-person colour", "人ごとの色");
             T("set.people.colorPlacement", "색 적용 위치", "Where to apply colour", "色の適用場所");
             T("set.notify.mode", "새 채팅 알림", "New message alert", "新着チャット通知");
+            T("set.notify.content", "알림 대상", "Notify for", "通知の対象");
             T("set.char.show", "고양이 표시", "Show cats", "猫を表示");
             T("set.char.size", "크기", "Size", "サイズ");
             T("set.char.compact", "컴팩트 표시", "Compact", "コンパクト表示");
@@ -80,6 +81,8 @@ namespace NyangTalk.Domain.Preferences
             T("tip.people.colorMode", "사람마다 색을 자동으로 주거나, 직접 고르거나, 쓰지 않아요.", "Give each person a colour automatically, choose it yourself, or use none.", "人ごとの色を自動にするか、自分で選ぶか、使わないかを選びます。");
             T("tip.people.colorPlacement", "사람별 색을 이름 글자, 메시지 바탕, 또는 둘 다에 칠해요. 색 없음이면 쓰지 않아요.", "Where the person colour goes: name text, message background, or both. Not used with no colour.", "人ごとの色を名前・メッセージ背景・両方のどこに付けるかです。色なしでは使いません。");
             T("tip.notify.mode", "창이 뒤에 있을 때 새 채팅을 작업 표시줄 깜빡임이나 배지로 알려요. 내 글과 야옹은 알리지 않아요.", "Alerts new chats with a taskbar flash or badge while the window is in the background. Never for my messages or meows.", "ウィンドウが後ろにある時、新着をタスクバーの点滅やバッジで知らせます。自分の発言とニャーは知らせません。");
+            T("tip.notify.content", "새로 받는 대화와 이모티콘 중 알림을 받을 대상을 골라요. 대화 표시에는 영향을 주지 않아요. 내 글·야옹·처음 불러온 기록은 알리지 않아요.", "Choose whether new text, emotes, or both trigger alerts. Chat display is unchanged. Your messages, meows, and initially loaded history never notify.", "新しい会話とエモートのどちらを通知するか選びます。会話の表示は変わりません。自分の発言・ニャー・最初に読み込む履歴は通知しません。");
+            T("why.notify.content", "새 채팅 알림을 켜면 알림 대상을 고를 수 있어요.", "Turn on new message alerts to choose what triggers them.", "新着チャット通知をオンにすると通知の対象を選べます。");
             T("tip.char.show", "메시지 옆에 고양이 그림을 보여요. 그림은 게임에서 읽어 화면에만 써요.", "Shows cat pictures beside messages. Pictures are read from your game and only shown on screen.", "メッセージの横に猫の画像を表示します。画像はゲームから読み込み、画面にだけ使います。");
             T("tip.char.size", "고양이 그림의 크기예요.", "Size of the cat pictures.", "猫の画像の大きさです。");
             T("tip.char.compact", "고양이 그림을 작게 줄여 줄 간격을 좁혀요.", "Makes the cat pictures small to keep lines tight.", "猫の画像を小さくして行間を詰めます。");
@@ -237,6 +240,9 @@ namespace NyangTalk.Domain.Preferences
             T("val.off", "끔", "Off", "オフ");
             T("val.flash", "깜빡임", "Flash", "点滅");
             T("val.flashBadge", "깜빡임 + 배지", "Flash + badge", "点滅 + バッジ");
+            T("val.notify.content.both", "대화 + 이모티콘", "Text + emotes", "会話 + エモート");
+            T("val.notify.content.text", "대화만", "Text only", "会話のみ");
+            T("val.notify.content.emote", "이모티콘만", "Emotes only", "エモートのみ");
             T("val.small", "작게", "Small", "小");
             T("val.large", "크게", "Large", "大");
             T("val.original", "원본 비율", "Original ratio", "元の比率");

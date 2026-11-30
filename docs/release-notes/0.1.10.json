@@ -1,0 +1,5 @@
+{
+  "ko": "설정 → 대화 → 알림에서 대화와 이모티콘 중 알림 받을 대상을 선택할 수 있습니다. 기본값은 둘 다이며 메신저만 업데이트하면 적용됩니다.",
+  "en": "Choose text, emotes, or both as alert targets in Settings → Chat → Notifications. Both remain enabled by default. Only the messenger needs updating.",
+  "ja": "設定 → 会話 → 通知で、会話・エモート・両方から通知の対象を選べます。既定値は両方です。メッセンジャーの更新だけで適用できます。"
+}

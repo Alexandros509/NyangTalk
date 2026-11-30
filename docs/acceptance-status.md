@@ -2,7 +2,7 @@
 
 `build.ps1` 실행 때 자동으로 생성된다. 손으로 고치지 않는다.
 
-생성: 2026-11-30 11:48 · 통과 256 · 실패 0
+생성: 2026-11-30 12:29 · 통과 260 · 실패 0
 
 | 명세 항목 | 검사 |
 |---|---|
@@ -117,6 +117,7 @@
 | 70-2.2 | PASS AppearanceTests.ReplacedPortraitGrace |
 | 70-2.2.2 | PASS PictureQueueTests.OncePerKeyOnePerFrameAndThreeFailures |
 | 70-2.3 | PASS StyleReferenceTests.OwnBubblesKeepTheirBaselineWithTimeAndAvatar |
+| 70-3 | PASS NotificationSettingsTests.NotificationContentFiltersFlashesAndBadgesWithoutChangingFocusRules<br>PASS NotificationSettingsTests.NotificationPreferencesPersistAndApplyBeforeReceivingWithoutAMainWindow<br>PASS NotificationSettingsTests.NotificationTargetEditorControlsActualBackgroundAlertsAndKeepsItsChoiceWhenOff |
 | 70-3.1 | PASS ConversationTests.NotificationRules |
 | 70-3.2 | PASS ConversationTests.NotificationRules |
 | 70-3.3 | PASS ConversationTests.NotificationRules<br>PASS ExchangeTests.InitialHistoryDoesNotNotify |
@@ -146,7 +147,7 @@
 | 80-4.4 | PASS AutomationTests.ChestRules<br>PASS ChestAutomatonTests.PausesForPointsAndHourlyCap |
 | 80-4.5 | PASS AutomationTests.ChestRules |
 | 80-4.6 | PASS ChestAutomatonTests.PluginOpensChestsOnlyThroughShopClick<br>PASS GiftTests.SeparateConsentAndOnlyTheClickPath |
-| 90-1 | PASS DistributionTests.BundledFontsLoadAndMeasure<br>PASS DpiStartupTests.DisplayConfigurationWriteFailureStopsBeforeUiStartup<br>PASS DpiStartupTests.MissingOrBrokenDisplayConfigurationIsRepairedWithoutTouchingPreferences<br>PASS DpiStartupTests.UiDomainUsesItsOwnPerMonitorConfiguration<br>PASS PeopleTests.ThemesTextContrast<br>PASS SettingsWindowTests.RemovedItemsStayRemoved<br>PASS StyleReferenceTests.ApprovedPaletteAndHeaderStatesMatch<br>PASS StyleReferenceTests.BubbleWidthMatchesRenderedGlyphsWithoutHiddenRightPadding<br>PASS StyleReferenceTests.DemoClearlyIdentifiesThatItDoesNotSendToTheGame<br>PASS StyleReferenceTests.HeaderPaintSurvivesRepeatedStyleAndFontSizeChanges<br>PASS StyleReferenceTests.NoticeUsesQuietThemeSurfaceAndTypographyFitsEverySize<br>PASS StyleReferenceTests.OwnBubblesKeepTheirBaselineWithTimeAndAvatar<br>PASS StyleReferenceTests.PeachOwnBubbleUsesSoftSurfaceAndSendUsesFaceColour<br>PASS StyleReferenceTests.SendingStillRoundTripsAfterHeaderAndFontChanges |
+| 90-1 | PASS DistributionTests.BundledFontsLoadAndMeasure<br>PASS DpiStartupTests.DisplayConfigurationWriteFailureStopsBeforeUiStartup<br>PASS DpiStartupTests.MissingOrBrokenDisplayConfigurationIsRepairedWithoutTouchingPreferences<br>PASS DpiStartupTests.UiDomainUsesItsOwnPerMonitorConfiguration<br>PASS NotificationSettingsTests.NotificationPreferencesPersistAndApplyBeforeReceivingWithoutAMainWindow<br>PASS NotificationSettingsTests.NotificationTargetEditorControlsActualBackgroundAlertsAndKeepsItsChoiceWhenOff<br>PASS NotificationSettingsTests.NotificationTargetIsLocalizedAndReachableAtLargeFontInAShortSettingsWindow<br>PASS PeopleTests.ThemesTextContrast<br>PASS SettingsWindowTests.RemovedItemsStayRemoved<br>PASS StyleReferenceTests.ApprovedPaletteAndHeaderStatesMatch<br>PASS StyleReferenceTests.BubbleWidthMatchesRenderedGlyphsWithoutHiddenRightPadding<br>PASS StyleReferenceTests.DemoClearlyIdentifiesThatItDoesNotSendToTheGame<br>PASS StyleReferenceTests.HeaderPaintSurvivesRepeatedStyleAndFontSizeChanges<br>PASS StyleReferenceTests.NoticeUsesQuietThemeSurfaceAndTypographyFitsEverySize<br>PASS StyleReferenceTests.OwnBubblesKeepTheirBaselineWithTimeAndAvatar<br>PASS StyleReferenceTests.PeachOwnBubbleUsesSoftSurfaceAndSendUsesFaceColour<br>PASS StyleReferenceTests.SendingStillRoundTripsAfterHeaderAndFontChanges |
 | 90-1.1 | PASS WindowTests.BorderLevelsThemesAndFocus |
 | 90-1.2 | PASS WindowTests.OpacityRangeStepPreviewAndHover |
 | 90-1.3 | PASS WindowTests.TitleBarFollowsThemeOnWindows11 |
@@ -192,7 +193,7 @@
 | draft | PASS ComposeWorkflowTests.SubmitClearsImmediatelyAndRestoringNeverSilentlyReplacesANewerDraft |
 | filter | PASS ComposeWorkflowTests.FilterGuidanceAndRestoreActionsFitAllSupportedLanguagesAndSizes |
 | layout | PASS CharacterSizeTests.LargerCharactersFitNarrowMessagesAndKeepCompactRowsSmall<br>PASS ComposeWorkflowTests.FilterGuidanceAndRestoreActionsFitAllSupportedLanguagesAndSizes |
-| notify | PASS SettingsPreviewTests.NotificationPreviewSurvivesNormalPollingAndRestoresUnreadState |
+| notify | PASS NotificationSettingsTests.NotificationContentFiltersFlashesAndBadgesWithoutChangingFocusRules<br>PASS NotificationSettingsTests.NotificationPreferencesPersistAndApplyBeforeReceivingWithoutAMainWindow<br>PASS NotificationSettingsTests.NotificationTargetEditorControlsActualBackgroundAlertsAndKeepsItsChoiceWhenOff<br>PASS NotificationSettingsTests.NotificationTargetIsLocalizedAndReachableAtLargeFontInAShortSettingsWindow<br>PASS SettingsPreviewTests.NotificationPreviewSurvivesNormalPollingAndRestoresUnreadState |
 | opacity | PASS SettingsPreviewTests.OpacityDragPreviewSurvivesHoverTimerAndCancelsWhenSettingsClose |
 | participants | PASS ParticipantsLayoutTests.ParticipantLabelsWrapInEveryLanguageAndFontSize<br>PASS ParticipantsLayoutTests.ShortParticipantOverlayKeepsAllTextReachable |
 | placement | PASS ComposeWorkflowTests.SettingsPreferAdjacentSpaceAndStayInsideTheOwnersWorkArea |
@@ -200,7 +201,7 @@
 | preview | PASS SettingsPreviewTests.AllPreviewRowsRemainVisibleAtLargeFontAndNarrowSettingsWidth<br>PASS SettingsPreviewTests.FaceScopeUsesCompanionImageAndFallsBackForOlderConnectors<br>PASS SettingsPreviewTests.NotificationPreviewSurvivesNormalPollingAndRestoresUnreadState<br>PASS SettingsPreviewTests.OlderConnectorExplainsFaceScopeWithoutBreakingChat<br>PASS SettingsPreviewTests.OpacityDragPreviewSurvivesHoverTimerAndCancelsWhenSettingsClose<br>PASS SettingsPreviewTests.PortraitVariantsShareTheSingleFrameQueueAndRepairMissingFiles<br>PASS SettingsPreviewTests.PreviewImagesAndHeaderChangeThroughTheirActualEditors |
 | restore | PASS ComposeWorkflowTests.SubmitClearsImmediatelyAndRestoringNeverSilentlyReplacesANewerDraft |
 | send | PASS ComposeWorkflowTests.FilterGuidanceAndRestoreActionsFitAllSupportedLanguagesAndSizes<br>PASS ComposeWorkflowTests.SubmitClearsImmediatelyAndRestoringNeverSilentlyReplacesANewerDraft<br>PASS NativeSpeechContractTests.NativeSpeechContractUpdatesTheLocalBubbleAndKeepsTheFilterGate |
-| settings | PASS ComposeWorkflowTests.SettingsPreferAdjacentSpaceAndStayInsideTheOwnersWorkArea<br>PASS ComposeWorkflowTests.ShortcutOptionsRequireSelectionAndOnlyCreateTheChosenLocation<br>PASS SettingsPreviewTests.AllPreviewRowsRemainVisibleAtLargeFontAndNarrowSettingsWidth<br>PASS SettingsPreviewTests.FaceScopeUsesCompanionImageAndFallsBackForOlderConnectors<br>PASS SettingsPreviewTests.NotificationPreviewSurvivesNormalPollingAndRestoresUnreadState<br>PASS SettingsPreviewTests.OlderConnectorExplainsFaceScopeWithoutBreakingChat<br>PASS SettingsPreviewTests.OpacityDragPreviewSurvivesHoverTimerAndCancelsWhenSettingsClose<br>PASS SettingsPreviewTests.PortraitVariantsShareTheSingleFrameQueueAndRepairMissingFiles<br>PASS SettingsPreviewTests.PreviewImagesAndHeaderChangeThroughTheirActualEditors |
+| settings | PASS ComposeWorkflowTests.SettingsPreferAdjacentSpaceAndStayInsideTheOwnersWorkArea<br>PASS ComposeWorkflowTests.ShortcutOptionsRequireSelectionAndOnlyCreateTheChosenLocation<br>PASS NotificationSettingsTests.NotificationTargetEditorControlsActualBackgroundAlertsAndKeepsItsChoiceWhenOff<br>PASS NotificationSettingsTests.NotificationTargetIsLocalizedAndReachableAtLargeFontInAShortSettingsWindow<br>PASS SettingsPreviewTests.AllPreviewRowsRemainVisibleAtLargeFontAndNarrowSettingsWidth<br>PASS SettingsPreviewTests.FaceScopeUsesCompanionImageAndFallsBackForOlderConnectors<br>PASS SettingsPreviewTests.NotificationPreviewSurvivesNormalPollingAndRestoresUnreadState<br>PASS SettingsPreviewTests.OlderConnectorExplainsFaceScopeWithoutBreakingChat<br>PASS SettingsPreviewTests.OpacityDragPreviewSurvivesHoverTimerAndCancelsWhenSettingsClose<br>PASS SettingsPreviewTests.PortraitVariantsShareTheSingleFrameQueueAndRepairMissingFiles<br>PASS SettingsPreviewTests.PreviewImagesAndHeaderChangeThroughTheirActualEditors |
 | shortcuts | PASS ComposeWorkflowTests.ShortcutOptionsRequireSelectionAndOnlyCreateTheChosenLocation<br>PASS ShortcutTests.RealShellLinksUseTheFixedExecutableAndOriginalIconWithoutWatcherArguments |
 | sidebar | PASS SidebarLayoutTests.DefaultSidebarRemainsExpandedAfterApplyingTheWindowPreset<br>PASS SidebarLayoutTests.ShortOverlayScrollsInsteadOfCrushingItsContents<br>PASS SidebarLayoutTests.SidebarSectionsAndHeaderSurviveFontChanges |
 | size | PASS CharacterSizeTests.LargerCharactersFitNarrowMessagesAndKeepCompactRowsSmall |
@@ -218,14 +219,14 @@
 
 ## 측정값 (이 개발 PC에서 측정, 다른 PC 결과 아님)
 
-- 게임 구조 검사(실제 게임 파일 읽기 전용): 어셈블리 69개, 타입 10735개, 391 ms (목표 3,000 ms), 혼용 문제 0건
+- 게임 구조 검사(실제 게임 파일 읽기 전용): 어셈블리 69개, 타입 10735개, 309 ms (목표 3,000 ms), 혼용 문제 0건
 - 기본 밝게 원본 유지: subtext/window 대비 2.29:1 (4.5 기준 예외)
 - 기본 밝게 원본 유지: subtext/panel 대비 3.65:1 (4.5 기준 예외)
 - 기본 밝게 원본 유지: notice/pill 대비 3.31:1 (4.5 기준 예외)
 - 기본 밝게 원본 유지: warning/window 대비 4.00:1 (4.5 기준 예외)
 - scroll bar pictures: 72 (chat, saved rooms, participants, search; 6 themes x light/dark)
 - settings window pictures: 84 (6 themes x 2 x 7 categories), no Windows grey pixel
-- 3,000개 기록 읽기+묶기: 8 ms (목표 1,500 ms, 화면 그리기 제외), 관리 힙 증가 약 2 MB
+- 3,000개 기록 읽기+묶기: 7 ms (목표 1,500 ms, 화면 그리기 제외), 관리 힙 증가 약 2 MB
 - 내 말풍선 테스트(11pt): 실제 글자 폭 39px, 보이는 좌/우 여백 9/9px
 - 배치 계산 검사 조합 수: 1296 (너비 2 × 테마 6 × 채팅 모양 3 × 프리셋 4 × 색 위치 3 × 내 캐릭터 3)
-- 3,000개 표시(기록 읽기·묶기·배치·첫 그리기): 739 ms (목표 1,500 ms). 검사 프로세스 작업 집합 191 MB, 개인 바이트 139 MB — 검사 실행기 전체 값이라 앱 단독 값이 아님
+- 3,000개 표시(기록 읽기·묶기·배치·첫 그리기): 731 ms (목표 1,500 ms). 검사 프로세스 작업 집합 193 MB, 개인 바이트 140 MB — 검사 실행기 전체 값이라 앱 단독 값이 아님

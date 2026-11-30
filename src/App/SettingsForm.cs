@@ -32,7 +32,7 @@ namespace NyangTalk.App
             new[] { "screen", "group.text", "screen.font", "screen.fontSize" },
             new[] { "chat", "group.emote", "chat.emoteDisplay", "chat.emoteMode", "chat.emoteWindow" },
             new[] { "chat", "group.messages", "chat.hideMeows", "chat.clock" },
-            new[] { "chat", "group.notify", "notify.mode" },
+            new[] { "chat", "group.notify", "notify.mode", "notify.content" },
             new[] { "chat", "group.records", "chat.retentionDays", "chat.searchIgnoreCase", "chat.searchIgnoreWidth" },
             new[] { "people", "group.names", "people.nameMode" },
             new[] { "people", "group.colors", "people.colorMode", "people.colorPlacement" },
@@ -363,6 +363,7 @@ namespace NyangTalk.App
             _page.Enable("screen.sidebarCollapsed", sidebar);
             _page.Enable("screen.opacityHover", s.GetInt("screen.opacity") < 100);
             _page.Enable("people.colorPlacement", s.Get("people.colorMode") != "none");
+            _page.Enable("notify.content", s.Get("notify.mode") != "off");
             bool cats = s.GetBool("char.show");
             foreach (var k in new[] { "char.size", "char.compact", "char.shape", "char.scope", "char.continuation", "char.mine" }) _page.Enable(k, cats);
             bool compact = s.Get("screen.chatShape") == "compact";

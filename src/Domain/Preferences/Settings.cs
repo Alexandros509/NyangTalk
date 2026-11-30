@@ -53,6 +53,7 @@ namespace NyangTalk.Domain.Preferences
             C("people.colorMode", "auto", "none", "auto", "manual"),
             C("people.colorPlacement", "name", "name", "background", "both"),
             C("notify.mode", "flashBadge", "off", "flash", "flashBadge"),
+            C("notify.content", "both", "both", "text", "emote"),
             C("char.show", "true", "false", "true"),
             C("char.size", "normal", "small", "normal", "large"),
             C("char.compact", "false", "false", "true"),

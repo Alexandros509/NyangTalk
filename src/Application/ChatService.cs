@@ -56,9 +56,19 @@ namespace NyangTalk.Application
         {
             _exchange = exchange; _history = history; _clock = clock; _bus = bus; _prefs = prefs; _docs = docs;
             Link = LinkState.Waiting;
+            ApplyNotificationSettings();
+            _prefs.Changed += ApplyNotificationSettings;
             LoadOutbox();
             LoadRoomGroups();
             _bus.Subscribe<OutboxChanged>(e => SaveOutbox());
+        }
+
+        private void ApplyNotificationSettings()
+        {
+            var mode = _prefs.Settings.Get("notify.mode");
+            Unread.Mode = mode == "off" ? NotifyMode.Off : (mode == "flash" ? NotifyMode.Flash : NotifyMode.FlashAndBadge);
+            var content = _prefs.Settings.Get("notify.content");
+            Unread.Content = content == "text" ? NotifyContent.Text : (content == "emote" ? NotifyContent.Emote : NotifyContent.Both);
         }
 
         private void LoadRoomGroups()

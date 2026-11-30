@@ -1177,8 +1177,6 @@ namespace NyangTalk.App
 
         private void UpdateBadges()
         {
-            var mode = _prefs.Settings.Get("notify.mode");
-            _chat.Unread.Mode = mode == "off" ? NotifyMode.Off : (mode == "flash" ? NotifyMode.Flash : NotifyMode.FlashAndBadge);
             if (!IsHandleCreated) return;
             bool previewing = _notificationPreview != null && _host.Clock.UtcNow < _notificationPreviewUntil;
             FlashTaskbar(Handle, previewing || _chat.Unread.Flashing);
