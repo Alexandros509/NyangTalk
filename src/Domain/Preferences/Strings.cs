@@ -181,6 +181,12 @@ namespace NyangTalk.Domain.Preferences
             T("update.ready", "새 버전 {0} 준비 중", "Preparing new version {0}", "新しいバージョン{0}を準備中");
             T("update.restartNow", "지금 재시작", "Restart now", "今すぐ再起動");
             T("update.checkNow", "지금 확인", "Check now", "今すぐ確認");
+            T("update.downloadNow", "지금 받기", "Download now", "今すぐダウンロード");
+            T("update.closeOlder", "이전 NyangTalk이 실행 중이에요. 메신저를 종료한 뒤 새 실행 파일을 다시 열어 주세요.", "An older NyangTalk is running. Close the messenger, then open the new executable again.", "以前のNyangTalkが実行中です。メッセンジャーを終了してから新しい実行ファイルを開き直してください。");
+            T("update.registerFailed", "새 버전은 실행됐지만 업데이트 적용 정보를 저장하지 못했어요. 앱 데이터 폴더의 쓰기 권한을 확인해 주세요.", "The new version started, but its update state could not be saved. Check write access to the app data folder.", "新バージョンは起動しましたが、更新情報を保存できませんでした。アプリデータフォルダーの書き込み権限を確認してください。");
+            T("tip.update.downloadNow", "확인한 새 버전을 받아 서명과 파일을 검증해요. 준비되면 지금 재시작으로 적용할 수 있어요.", "Downloads and verifies the available update. Apply it with Restart now when ready.", "確認した新バージョンをダウンロードし署名とファイルを検証します。準備後に今すぐ再起動で適用できます。");
+            T("update.downloading", "새 버전을 받고 검증하는 중이에요…", "Downloading and verifying the update…", "新バージョンをダウンロードして検証しています…");
+            T("update.downloadFailed", "새 버전을 받지 못했어요. ‘지금 받기’로 다시 시도하거나 아래 릴리스에서 직접 받아 주세요.", "Could not download the update. Retry with Download now or get it from the release link below.", "新バージョンをダウンロードできませんでした。今すぐダウンロードで再試行するか、下のリリースから直接ダウンロードしてください。");
             T("update.gameRestart", "게임을 다시 시작하면 연결 파일을 갱신해요", "Restart the game to update the connector files", "ゲームを再起動すると接続ファイルを更新します");
             T("install.restartConfirm", "게임을 다시 시작해야 해요. 확인을 누르면 게임을 닫고 연결 파일을 설치한 뒤 Steam으로 게임을 다시 켜요.", "The game needs to restart. Press OK to close the game, install the connector and start the game again through Steam.", "ゲームの再起動が必要です。OKを押すとゲームを閉じ、接続ファイルを入れてからSteamでゲームを再び起動します。");
             T("install.cancelled", "다시 설치하지 않았어요", "Not reinstalled", "再インストールしませんでした");
@@ -304,7 +310,8 @@ namespace NyangTalk.Domain.Preferences
             T("link.logUnreadable", "게임 로그를 읽지 못해 형식 오류 여부를 모르겠어요", "Could not read the game log; type-load errors are unknown", "ゲームログを読めないため型エラーの有無が分かりません");
             T("update.stateBroken", "업데이트 상태 파일이 깨져 {0}로 남기고 지금 버전으로 실행했어요", "The update state file was damaged; kept as {0} and started this version", "アップデート状態ファイルが壊れていたため{0}として残し、このバージョンで起動しました");
             T("send.notDelivered", "게임 입력 규칙으로 거절됨", "Rejected by the game's input rules", "ゲームの入力ルールにより拒否されました");
-            T("send.filtered", "게임의 채팅 필터가 이 글을 받지 않았어요. 원문을 되살려 내용을 고쳐 주세요.", "The game's chat filter did not accept this message. Restore the text to edit it.", "ゲームのチャットフィルターがこの文を受け付けませんでした。元の文を戻して編集してください。");
+            T("send.filtered", "게임 채팅 필터가 로비 전송을 막았어요. 게임은 거절된 글도 내 말풍선에 표시할 수 있어요.", "The game's chat filter blocked delivery to the lobby. The game can still show blocked text in your own bubble.", "ゲームのチャットフィルターがロビーへの送信を止めました。拒否された文も自分の吹き出しには表示される場合があります。");
+            T("send.filteredCaps", "대문자만 이어 쓴 단어를 소문자와 섞어 쓰거나 게임의 채팅 언어 필터 설정을 확인해 주세요.", "Try mixing lowercase into all-capital words, or check the game's chat language filter setting.", "大文字だけの単語に小文字を混ぜるか、ゲームのチャット言語フィルター設定を確認してください。");
             T("send.filteredSymbols", "기호만 있는 글이라면 문자나 숫자를 함께 넣어 보세요", "If the message contains only symbols, try adding letters or numbers", "記号だけの場合は文字や数字を加えてみてください");
             T("send.filteredPunct", "같은 문장부호를 3개까지만 이어 써 보세요", "Try at most 3 of the same punctuation mark in a row", "同じ句読点は3つまで続けてください");
             T("emote.name", "이모티콘 #{0}", "Emote #{0}", "エモート #{0}");

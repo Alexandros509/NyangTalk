@@ -874,23 +874,12 @@ namespace NyangTalk.App
             _checking = true;
             RunInBackground(() =>
             {
-                string ready = null, available = null;
                 try
                 {
-                    var r = RunUpdateCheck();
-                    if (r != null && (r.Status == UpdateStatus.UpdateAvailable) && r.Info != null)
-                    {
-                        if (_host.Prefs.Settings.Get("update.mode") == "auto" && _lastService != null)
-                        {
-                            var d = _lastService.Download(r);
-                            if (d.Status == UpdateStatus.Downloaded) ready = r.Info.Version.ToString();
-                            else _host.AddLog("update download: " + d.Status + " " + d.Detail);
-                        }
-                        else available = r.Info.Version.ToString();
-                    }
+                    RunUpdateCheck();
                 }
                 catch (Exception ex) { _host.AddLog("update: " + ex.GetType().Name + ": " + ex.Message); }
-                Action apply = () => { _checking = false; if (ready != null) ReadyVersion = ready; if (available != null) AvailableVersion = available; UpdateUpdateNotice(); };
+                Action apply = () => { _checking = false; UpdateUpdateNotice(); };
                 try { if (!_form.IsDisposed && _form.IsHandleCreated) _form.BeginInvoke(apply); else apply(); }
                 catch (InvalidOperationException) { _checking = false; }
             });
@@ -1109,10 +1098,12 @@ namespace NyangTalk.App
 
         /// <summary>One check now (button "지금 확인"). Runs synchronously; the button calls it on a worker thread.</summary>
         private UpdateService _lastService;
+        private UpdateCheck _lastCheck;
+        private readonly object _updateGate = new object();
 
         public UpdateCheck RunUpdateCheck()
         {
-            try { return RunUpdateCheckCore(); }
+            try { lock (_updateGate) return RunUpdateCheckCore(); }
             catch (Exception ex)   // never an unhandled exception on the worker thread; never "최신" after a failure
             {
                 _host.AddLog("update: " + ex.GetType().Name + ": " + ex.Message);
@@ -1150,10 +1141,53 @@ namespace NyangTalk.App
                     LastUpdateText = string.Format(L("update.refused"), r.Detail ?? r.Status.ToString()) + " · " + when; break;
                 default: LastUpdateText = string.Format(L("update.failed"), when); break;   // 첫 릴리스 전에도 여기: "최신"이라고 말하지 않음
             }
+            _lastCheck = r;
+            if (r.Status == UpdateStatus.UpdateAvailable && r.Info != null)
+            {
+                AvailableVersion = r.Info.Version.ToString();
+                if (_host.Prefs.Settings.Get("update.mode") == "auto") return DownloadUpdateCore();
+            }
             return r;
         }
 
-        /// <summary>Version → 지금 확인 → result (band when new) → mode/channel → source (read-only) → license, privacy, risk.</summary>
+        public bool CanDownloadUpdate { get { return _lastService != null && _lastCheck != null && _lastCheck.Status == UpdateStatus.UpdateAvailable && _lastCheck.Info != null && _lastCheck.Info.Channel == _host.Prefs.Settings.Get("update.channel") && ReadyVersion != _lastCheck.Info.Version.ToString(); } }
+
+        public UpdateCheck DownloadAvailableUpdate()
+        {
+            lock (_updateGate) return DownloadUpdateCore();
+        }
+
+        private UpdateCheck DownloadUpdateCore()
+        {
+            if (_lastCheck != null && _lastCheck.Info != null && ReadyVersion == _lastCheck.Info.Version.ToString())
+            {
+                LastUpdateText = LastUpdateBand = string.Format(L("update.readyLine"), ReadyVersion);
+                return new UpdateCheck { Status = UpdateStatus.Downloaded, Info = _lastCheck.Info };
+            }
+            if (!CanDownloadUpdate) return new UpdateCheck { Status = UpdateStatus.Refused, Detail = "no verified update available" };
+            LastUpdateText = L("update.downloading");
+            UpdateCheck result;
+            try { result = _lastService.Download(_lastCheck); }
+            catch (Exception ex)
+            {
+                _host.AddLog("update download: " + ex.GetType().Name + ": " + ex.Message);
+                result = new UpdateCheck { Status = UpdateStatus.CheckFailed, Info = _lastCheck.Info, Detail = ex.GetType().Name };
+            }
+            if (result.Status == UpdateStatus.Downloaded)
+            {
+                ReadyVersion = result.Info.Version.ToString(); AvailableVersion = null;
+                LastUpdateText = string.Format(L("update.readyLine"), ReadyVersion);
+                LastUpdateBand = LastUpdateText;
+            }
+            else
+            {
+                _host.AddLog("update download: " + result.Status + " " + (result.Detail ?? ""));
+                LastUpdateText = L("update.downloadFailed");
+            }
+            return result;
+        }
+
+        /// <summary>Version, check/download/restart, result, update preferences and source.</summary>
         private void AboutPage(SettingsPage page)
         {
             var src = UpdateSource ?? (UpdateSource = UpdateSource.Resolve(_host.DataRoot));
@@ -1162,28 +1196,37 @@ namespace NyangTalk.App
             var band = page.Band(LastUpdateBand ?? "");
             var result = (Label)null;
             var check = page.Button(L("update.checkNow"), null, "tip.update.checkNow");
-            check.Click += (s, e) =>
+            var download = page.Button(L("update.downloadNow"), null, "tip.update.downloadNow");
+            var restart = page.Button(L("update.restartNow"), () => { if (RestartBlock() == null) { if (Restart != null) Restart(); else RestartNow(); } }, null);
+            Action sync = () =>
             {
-                check.Enabled = false;
-                result.Text = L("update.checking"); page.Relayout();
-                ThreadPool.QueueUserWorkItem(_ =>
+                check.Enabled = true; download.Enabled = CanDownloadUpdate;
+                restart.Enabled = ReadyVersion != null && RestartBlock() == null;
+                result.Text = LastUpdateText ?? ""; band.Text = LastUpdateBand ?? "";
+                if (ReadyVersion != null && RestartBlock() != null) result.Text += " · " + L(RestartBlock());
+                page.Relayout(); UpdateUpdateNotice();
+            };
+            Action<Action, string> run = (work, progress) =>
+            {
+                check.Enabled = download.Enabled = restart.Enabled = false;
+                result.Text = progress; page.Relayout();
+                RunInBackground(() =>
                 {
-                    RunUpdateCheck();
+                    work();
                     if (check.IsDisposed) return;
                     if (!check.IsHandleCreated) return;
                     try
                     {
-                        check.BeginInvoke((Action)(() =>
-                        {
-                            if (check.IsDisposed) return;
-                            check.Enabled = true; result.Text = LastUpdateText; band.Text = LastUpdateBand ?? ""; page.Relayout();
-                        }));
+                        check.BeginInvoke((Action)(() => { if (!check.IsDisposed) sync(); }));
                     }
                     catch (InvalidOperationException) { }   // window closed meanwhile; the result stays in LastUpdateText
                 });
             };
-            page.Buttons(check);
+            check.Click += (s, e) => run(() => RunUpdateCheck(), L("update.checking"));
+            download.Click += (s, e) => run(() => DownloadAvailableUpdate(), L("update.downloading"));
+            page.Buttons(check, download, restart);
             result = page.Note(LastUpdateText ?? "", false);
+            sync();
             page.Group("about", "group.updates");
             var link = new LinkLabel { Text = string.Format(L("update.source"), UpdateSource.DisplayName), AutoSize = false, UseMnemonic = false };
             link.LinkClicked += (s, e) => OpenReleases();
@@ -1226,7 +1269,7 @@ namespace NyangTalk.App
             return Payload.Load(typeof(LinkServices).Assembly, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "payload"), GameLinkVersion);
         }
 
-        public const string GameLinkVersion = "0.1.5";
+        public const string GameLinkVersion = Exchange.ComponentVersion;
 
         public string Describe(InstallResult r)
         {

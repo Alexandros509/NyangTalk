@@ -18,7 +18,7 @@ namespace NyangTalk.GameLink
     [BepInPlugin("local.nyangtalk.gamelink", "NyangTalk GameLink", Version)]
     public sealed partial class GameLinkPlugin : BaseUnityPlugin
     {
-        public const string Version = "0.1.5";
+        public const string Version = Exchange.ComponentVersion;
         private ContractRuntime _c;
         private string _dir;
         private float _next;
@@ -38,6 +38,10 @@ namespace NyangTalk.GameLink
         private long _diagBytes;
         private bool _updateSeen;
         private float _nextAlive;
+        private SpeechTrace _speechTrace;
+        private Component _probeSpeech;
+        private float _nextSpeechProbe;
+        private bool _speechProbeFailed;
 
         private void Diag(string line)
         {
@@ -79,6 +83,7 @@ namespace NyangTalk.GameLink
         private void Update()
         {
             if (!_updateSeen) { _updateSeen = true; Diag("first Update t=" + Time.unscaledTime); }
+            ObserveOwnBubble();
             if (Time.unscaledTime < _next) return;
             _next = Time.unscaledTime + 1f;
             if (Time.unscaledTime >= _nextAlive) { _nextAlive = Time.unscaledTime + 30f; Diag("alive hooked=" + _hooked + " lobby=" + (_lobbyId ?? "none") + " error=" + (_errors.Error ?? "none")); }
@@ -192,6 +197,11 @@ namespace NyangTalk.GameLink
             string name;
             if (!_names.TryGetValue(sender, out name)) name = sender.ToString();
             AppendMessage(sender, name, body, kind, emoteId, mine);
+            if (mine)
+            {
+                try { SpeechDiagnostics().Network(body); }
+                catch (Exception ex) { Diag("speech trace unavailable: " + ex.GetType().Name); }
+            }
         }
 
         private void AppendMessage(ulong sender, string name, string body, string kind, string emoteId, bool mine)
@@ -387,11 +397,13 @@ namespace NyangTalk.GameLink
                         else
                         {
                             // Use the game's complete local path: filter, network send and my own cat's bubble.
-                            bool punctuation = false;
+                            string filterReason = "filter";
                             bool? blocked = null;
-                            try { blocked = FilterBlocks(text, out punctuation); } catch (Exception fex) { Logger.LogWarning("filter check: " + fex.Message); }
+                            try { blocked = FilterBlocks(text, out filterReason); } catch (Exception fex) { Logger.LogWarning("filter check: " + fex.Message); }
                             if (!FilteredSend.Run(blocked, () => _c.Call("speech.send", speech, text)))
-                            { result = "filtered"; reason = punctuation ? "punctuation" : "filter"; }
+                            { result = "filtered"; reason = filterReason; }
+                            try { Diag("app-send key=" + SpeechTrace.Key(text) + " result=" + result + " reason=" + (reason ?? "none")); }
+                            catch (Exception ex) { Diag("speech trace unavailable: " + ex.GetType().Name); }
                         }
                     }
                     catch (Exception ex) { result = "rejected"; reason = ex.GetType().Name; }

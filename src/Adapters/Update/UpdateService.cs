@@ -329,6 +329,24 @@ namespace NyangTalk.Adapters.Update
         public string Previous { get { return Json.Str(Load(), "previous"); } }
         public string PendingConfirm { get { return Json.Str(Load(), "pending_confirm"); } }
 
+        /// <summary>After a manually downloaded newer executable shows its window, preserve it for the fixed launcher.</summary>
+        public bool ConfirmManualStart(string version, string file, bool gamePayloadChanged)
+        {
+            var d = Load();
+            SemVersion current, running;
+            if (!SemVersion.TryParse(version, out running)) throw new ArgumentException("invalid running version");
+            var old = Json.Str(d, "current");
+            if (old != null && (!SemVersion.TryParse(old, out current) || !(running > current))) return false;
+            var target = ExeFor(version);
+            Directory.CreateDirectory(Path.GetDirectoryName(target));
+            if (!string.Equals(Path.GetFullPath(file), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase)) File.Copy(file, target, true);
+            d["previous"] = old; d["current"] = version; d.Remove("pending_confirm");
+            d["game_payload_changed"] = gamePayloadChanged;
+            // A separately downloaded even newer version may still be staged; leave it for the next restart.
+            Save(d);
+            return true;
+        }
+
         /// <summary>The new version calls this once its window is up ("정상 시작" 표시).</summary>
         public void ConfirmStarted(string version)
         {

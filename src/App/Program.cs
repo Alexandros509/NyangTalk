@@ -54,7 +54,14 @@ namespace NyangTalk.App
             // copy waits for the old one to end instead.
             var lockName = NyangTalk.App.Platform.SingleInstance.NameFor(data, "app");
             var single = NyangTalk.App.Platform.SingleInstance.TryAcquire(lockName, Array.IndexOf(args, "--wait-single") >= 0 ? TimeSpan.FromSeconds(10) : TimeSpan.Zero);
-            if (single == null) { NyangTalk.App.Platform.SingleInstance.SignalOther(lockName); return 0; }
+            if (single == null)
+            {
+                NyangTalk.App.Platform.SingleInstance.SignalOther(lockName);
+                NyangTalk.Domain.Update.SemVersion cached;
+                if (!demo && NyangTalk.Domain.Update.SemVersion.TryParse(versions.Current, out cached) && AppHost.Version > cached)
+                    MessageBox.Show(NyangTalk.Domain.Preferences.Strings.Get("update.closeOlder", "ko"), "NyangTalk", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return 0;
+            }
 
             System.Windows.Forms.Application.EnableVisualStyles();
             System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
@@ -66,6 +73,21 @@ namespace NyangTalk.App
             form.Shown += (s, e) =>
             {
                 if (Shell.Link != null && host.Demo == null) Shell.Link.StartCheck();
+                if (!demo)
+                {
+                    try
+                    {
+                        string broken;
+                        var record = host.Docs.Load("install-record", out broken);
+                        string component = record == null ? null : NyangTalk.Shared.Json.Str(new System.Collections.Generic.Dictionary<string, object>(record), "component_version");
+                        versions.ConfirmManualStart(AppVersion.Text, System.Windows.Forms.Application.ExecutablePath, component != null && component != LinkServices.GameLinkVersion);
+                    }
+                    catch (Exception ex)
+                    {
+                        host.AddLog("manual update registration: " + ex.GetType().Name + ": " + ex.Message);
+                        form.ShowNotice("manual-update-state", host.Prefs.L("update.registerFailed"));
+                    }
+                }
                 versions.ConfirmStarted(AppVersion.Text);   // "정상 시작" mark for the launcher
                 if (rolledBack != null)
                 {

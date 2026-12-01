@@ -35,9 +35,9 @@ namespace NyangTalk.GameLink
         // ------------------------------------------------------------ 50-SPEC 7장: chat filter
 
         /// <summary>true: the game's filter would block the text; false: passes; null: filter off, not ready or unknown.</summary>
-        private bool? FilterBlocks(string text, out bool punctuation)
+        private bool? FilterBlocks(string text, out string reason)
         {
-            punctuation = false;
+            reason = "filter";
             if (!_c.Has("settings.chatFilter") || !_c.Has("bwf.contains")) return null;
             var settings = _c.Get("settings.instance", null);
             var toggle = settings == null ? null : _c.Get("settings.chatFilter", settings);
@@ -47,17 +47,55 @@ namespace NyangTalk.GameLink
             var ready = bwf == null ? null : _c.Get("bwf.ready", bwf);
             if (!(ready is bool) || !(bool)ready) return null;    // not ready: no check
             var all = _c.Get("bwf.maskAll", null);
-            var blocked = _c.Call("bwf.contains", bwf, text, all, null);
+            // Match CatSpeech.SendSpeech's empty source list, including optional filter managers.
+            var blocked = _c.Call("bwf.contains", bwf, text, all, new string[0]);
             if (!(blocked is bool)) return null;
-            if ((bool)blocked && _c.Has("bwf.maskPunctuation"))
+            if ((bool)blocked && FilterDetail(text, bwf, "bwf.maskPunctuation"))
             {
-                var p = _c.Call("bwf.contains", bwf, text, _c.Get("bwf.maskPunctuation", null), null);
-                punctuation = p is bool && (bool)p;
+                reason = "punctuation"; return true;
             }
+            if ((bool)blocked && FilterDetail(text, bwf, "bwf.maskCapitalization")) reason = "capitalization";
             return (bool)blocked;
         }
 
+        private bool FilterDetail(string text, object bwf, string maskId)
+        {
+            if (!_c.Has(maskId)) return false;
+            try
+            {
+                var result = _c.Call("bwf.contains", bwf, text, _c.Get(maskId, null), new string[0]);
+                return result is bool && (bool)result;
+            }
+            catch (Exception ex) { Logger.LogWarning("filter detail " + maskId + ": " + ex.Message); return false; }
+        }
+
         // ------------------------------------------------------------ pictures
+
+        private SpeechTrace SpeechDiagnostics()
+        {
+            return _speechTrace ?? (_speechTrace = new SpeechTrace(Diag));
+        }
+
+        private void ObserveOwnBubble()
+        {
+            if (_c == null || _speechProbeFailed || Time.unscaledTime < _nextSpeechProbe) return;
+            _nextSpeechProbe = Time.unscaledTime + (_probeSpeech == null ? 1f : 0.1f);
+            if (!_c.Has("speech.text") || !_c.Has("speech.bubble") || !_c.Has("tmp.text")) return;
+            try
+            {
+                if (_probeSpeech == null) _probeSpeech = MainSpeech();
+                if (_probeSpeech == null) return;
+                var bubble = _c.Get("speech.bubble", _probeSpeech) as GameObject;
+                var text = _c.Get("speech.text", _probeSpeech);
+                var body = text == null ? null : _c.Get("tmp.text", text) as string;
+                SpeechDiagnostics().Bubble(body, bubble != null && bubble.activeInHierarchy);
+            }
+            catch (Exception ex)
+            {
+                _speechProbeFailed = true;
+                Diag("native bubble probe unavailable: " + ex.GetType().Name);
+            }
+        }
 
         private string EmoteName(int id)
         {

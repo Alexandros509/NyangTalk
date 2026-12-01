@@ -31,7 +31,8 @@ namespace Vfx {
  public sealed class CatSpeech {
   private bool _isMainCat = true;
   public string Bubble;
-  public void SendSpeech(string speech) { BongoCat.Multiplayer.SteamMultiplayer.SendSpeech(speech); Bubble=speech; }
+  public bool Blocked;
+  public void SendSpeech(string speech) { if (!Blocked) BongoCat.Multiplayer.SteamMultiplayer.SendSpeech(speech); Bubble=speech; }
  }
 }";
             using (var compiler = new CSharpCodeProvider())
@@ -61,6 +62,10 @@ namespace Vfx {
             A.False(FilteredSend.Run(true, () => invoke("speech.send", target, "blocked")), "game-filter rejection blocks the whole native path");
             A.Eq(2, (int)sent.GetValue(null), "filtered text never reaches network");
             A.Eq("from messenger", (string)targetType.GetField("Bubble").GetValue(target), "filtered text does not alter local bubble");
+            targetType.GetField("Blocked").SetValue(target, true);
+            invoke("speech.send", target, "START,\"휴식\"");
+            A.Eq("START,\"휴식\"", (string)targetType.GetField("Bubble").GetValue(target), "native local bubble can still show filtered text");
+            A.Eq(2, (int)sent.GetValue(null), "a visible native bubble does not prove lobby transmission");
             using (var measurer = new Measurer())
             {
                 var style = new RenderStyle();

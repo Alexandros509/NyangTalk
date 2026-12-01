@@ -2,7 +2,7 @@
 
 `build.ps1` 실행 때 자동으로 생성된다. 손으로 고치지 않는다.
 
-생성: 2026-11-30 12:29 · 통과 260 · 실패 0
+생성: 2026-12-01 12:09 · 통과 271 · 실패 0
 
 | 명세 항목 | 검사 |
 |---|---|
@@ -29,6 +29,7 @@
 | 20-4.2 | PASS UpdateTests.NormalUpdateFlow |
 | 20-4.9 | PASS UpdateTests.DamagedVersionStateKeptAndReported<br>PASS UpdateTests.LauncherKeepsRunningWhenTargetCannotStart |
 | 20-5 | PASS UpdateTests.KeyFileNeedsPassword |
+| 20-9 | PASS ManualUpdateTests.ConfirmedManualStartCachesTheNewVersionAndPreservesRollbackAndFutureStage<br>PASS ManualUpdateTests.ManualFirstStartCachesTheVersionWhenNoVersionStateExists<br>PASS ManualUpdateTests.NewerDownloadedExecutableNeverHandsBackToAnOlderCachedVersion<br>PASS ManualUpdateTests.SameOrOlderManualExecutableCannotReplaceCurrentVersion<br>PASS UpdateDeliveryTests.FailedOrTamperedDownloadOffersRetryAndCannotStageUnverifiedBytes<br>PASS UpdateDeliveryTests.ManualCheckAutomaticallyDownloadsAndStagesWhenAutoIsSelected<br>PASS UpdateDeliveryTests.NotifyOnlyWaitsForDownloadButtonAndDoesNotRestartWithoutAClick<br>PASS UpdateDeliveryTests.ScheduledCheckUsesTheSameAutomaticDownloadPath |
 | 20-9.1 | PASS UpdateTests.NormalUpdateFlow |
 | 20-9.10 | PASS UpdatePolicyTests.RestartDeferred |
 | 20-9.11 | PASS UpdateTests.GamePayloadNoticeOnFirstRun |
@@ -63,7 +64,7 @@
 | 40-1.2 | PASS OfflineRecordTests.ComponentTrimDoesNotDuplicate<br>PASS OfflineRecordTests.MessagesWrittenWhileAppClosedAppearOnce<br>PASS OfflineRecordTests.RetentionCleansExchangeAndRecordsForeverKeeps |
 | 40-2 | PASS LobbyTests.LobbyCodeDisplay |
 | 40-3 | PASS NativeSpeechContractTests.NativeSpeechContractUpdatesTheLocalBubbleAndKeepsTheFilterGate |
-| 40-4 | PASS ComponentIoTests.PermitReaderAllowsTheAtomicWritersExistingHandle<br>PASS ComponentIoTests.PermitSnapshotsStayCompleteDuringAtomicReplacement<br>PASS ComponentIoTests.SnapshotReaderRejectsOversizedControlFiles |
+| 40-4 | PASS ChatDeliveryRegressionTests.NativeBubbleAndNetworkDiagnosticsStayDistinctAndDoNotStoreChatText<br>PASS ChatDeliveryRegressionTests.UppercaseQuotedKoreanAndLineBreaksSurviveSendReceiveAndHistory<br>PASS ComponentIoTests.PermitReaderAllowsTheAtomicWritersExistingHandle<br>PASS ComponentIoTests.PermitSnapshotsStayCompleteDuringAtomicReplacement<br>PASS ComponentIoTests.SnapshotReaderRejectsOversizedControlFiles |
 | 40-5.3 | PASS LocatorTests.RealPcSearchFindsInstalledGame |
 | 40-5.5.1 | PASS LocatorTests.OneLibraryFoundAndSaved |
 | 40-5.5.2 | PASS LocatorTests.SecondLibrary |
@@ -90,7 +91,7 @@
 | 50-3.묶기 | PASS OfflineRecordTests.TextOrEmoteBetweenMeowsStartsNewGroup |
 | 50-4 | PASS StorageTests.TailReadAndRooms |
 | 50-5 | PASS UiTests.SearchJumpsToUnpaintedRow |
-| 50-7 | PASS ExchangeTests.SendFlowEndToEnd<br>PASS ExchangeTests.UnconfirmedAfterTenSeconds<br>PASS ExchangeTests.UnsentMessagesSurviveRestart<br>PASS NativeSpeechContractTests.NativeSpeechContractUpdatesTheLocalBubbleAndKeepsTheFilterGate<br>PASS SendingTests.SendChecks<br>PASS SendingTests.SendLogCappedAt500<br>PASS SendingTests.StatesAndTimeout<br>PASS StyleReferenceTests.MultilineDraftRoundTripsWithoutTreatingMarkupAsFormatting<br>PASS StyleReferenceTests.SendingStillRoundTripsAfterHeaderAndFontChanges |
+| 50-7 | PASS ChatDeliveryRegressionTests.CapitalizationFilterRefusalExplainsLocalBubbleAndNeverClaimsDelivery<br>PASS ChatDeliveryRegressionTests.UppercaseQuotedKoreanAndLineBreaksSurviveSendReceiveAndHistory<br>PASS ExchangeTests.SendFlowEndToEnd<br>PASS ExchangeTests.UnconfirmedAfterTenSeconds<br>PASS ExchangeTests.UnsentMessagesSurviveRestart<br>PASS NativeSpeechContractTests.NativeSpeechContractUpdatesTheLocalBubbleAndKeepsTheFilterGate<br>PASS SendingTests.SendChecks<br>PASS SendingTests.SendLogCappedAt500<br>PASS SendingTests.StatesAndTimeout<br>PASS StyleReferenceTests.MultilineDraftRoundTripsWithoutTreatingMarkupAsFormatting<br>PASS StyleReferenceTests.SendingStillRoundTripsAfterHeaderAndFontChanges |
 | 50-7.짝짓기 | PASS SendingTests.StrictPairing |
 | 50-7.필터 | PASS FilterAndPictureAppTests.FilteredMessageShownAsNotDelivered<br>PASS StyleReferenceTests.RejectedFilterNeverInvokesTransmission |
 | 50-9.1 | PASS ConversationTests.BodyIsKeptVerbatim<br>PASS ExchangeTests.HistoryWriteFailureLosesNothing |
@@ -174,7 +175,7 @@
 | 95-1.2 | PASS StartupTests.FixedPathOpensTheNewestVersion |
 | 95-2.1 | PASS StartupTests.StartWithGameRegistersAndCleansUp<br>PASS StartupTests.WatcherOpensOnGameStartOnly |
 | 95-2.10 | PASS GroupDTests.FourFontsIncludingMalgunWindowsDefaultHaveNoClipping |
-| 95-2.2 | PASS PanelAndLinkTests.UpdateCheckTimingNoticeAndDeferral |
+| 95-2.2 | PASS PanelAndLinkTests.UpdateCheckTimingNoticeAndDeferral<br>PASS UpdateDeliveryTests.ScheduledCheckUsesTheSameAutomaticDownloadPath |
 | 95-2.3 | PASS HealthLogResendTests.UnconfirmedResendNeedsASecondPressRejectedDoesNot |
 | 95-2.4 | PASS HealthLogResendTests.HealthWarnsOnlyWhenTheAppMissesWhatTheComponentGot |
 | 95-2.5 | PASS HealthLogResendTests.LogFileRotatesAndKeepsNoPrivateData |
@@ -187,6 +188,7 @@
 | automation | PASS AutomationRuntimeTests.ConsentConnectionAndSupportedGameStateRemainRequired<br>PASS AutomationRuntimeTests.GiftPermitsRequireALobbyAndRevokeImmediatelyWhenLeaving<br>PASS AutomationRuntimeTests.OwnChestsReceiveFreshPermitsOutsideALobby<br>PASS AutomationRuntimeTests.PermitChangesRebindAndRevokeWithoutTheTwoSecondDelay<br>PASS ChestAutomatonTests.InsufficientPointsAreExplainedWhenGameAlsoDeniesCanGet |
 | catalog | PASS CatalogCompatibilityTests.AlreadyCompatibleCatalogAndUnexpectedPatchesRemainUntouched<br>PASS CatalogCompatibilityTests.InspectionReadsOnlyTheHeaderAndHandlesShortReads<br>PASS CatalogCompatibilityTests.KnownRuntimeMismatchChangesOnlyTheCatalogMagic<br>PASS CatalogCompatibilityTests.OnlyTheExactKnownMutableCatalogFieldIsEligible<br>PASS CatalogCompatibilityTests.ProductionPathNeverChangesFilesAndSurfacesReadErrors<br>PASS CatalogCompatibilityTests.UnknownHeadersVersionsAndShortInputsFailClosed |
 | character | PASS CharacterSizeTests.LargerCharactersFitNarrowMessagesAndKeepCompactRowsSmall |
+| chat-delivery | PASS ChatDeliveryRegressionTests.CapitalizationFilterRefusalExplainsLocalBubbleAndNeverClaimsDelivery<br>PASS ChatDeliveryRegressionTests.NativeBubbleAndNetworkDiagnosticsStayDistinctAndDoNotStoreChatText<br>PASS ChatDeliveryRegressionTests.UppercaseQuotedKoreanAndLineBreaksSurviveSendReceiveAndHistory |
 | compatibility | PASS CatalogCompatibilityTests.AlreadyCompatibleCatalogAndUnexpectedPatchesRemainUntouched<br>PASS CatalogCompatibilityTests.InspectionReadsOnlyTheHeaderAndHandlesShortReads<br>PASS CatalogCompatibilityTests.KnownRuntimeMismatchChangesOnlyTheCatalogMagic<br>PASS CatalogCompatibilityTests.OnlyTheExactKnownMutableCatalogFieldIsEligible<br>PASS CatalogCompatibilityTests.ProductionPathNeverChangesFilesAndSurfacesReadErrors<br>PASS CatalogCompatibilityTests.UnknownHeadersVersionsAndShortInputsFailClosed |
 | component-io | PASS ComponentErrorNoticeTests.HealthyStatusRemovesOldWarningAndLetsARecurrenceShowAgain<br>PASS ComponentIoTests.PermitReaderAllowsTheAtomicWritersExistingHandle<br>PASS ComponentIoTests.PermitSnapshotsStayCompleteDuringAtomicReplacement<br>PASS ComponentIoTests.RecoveredOperationClearsOnlyItsOwnCurrentFault<br>PASS ComponentIoTests.SnapshotReaderRejectsOversizedControlFiles |
 | doorstop | PASS HealthLogResendTests.LoaderNotLoadedIsNamedAndOffersReinstall<br>PASS InstallerTests.InstalledDoorstopConfigIgnoresInheritedDisableSwitch |
@@ -205,6 +207,7 @@
 | shortcuts | PASS ComposeWorkflowTests.ShortcutOptionsRequireSelectionAndOnlyCreateTheChosenLocation<br>PASS ShortcutTests.RealShellLinksUseTheFixedExecutableAndOriginalIconWithoutWatcherArguments |
 | sidebar | PASS SidebarLayoutTests.DefaultSidebarRemainsExpandedAfterApplyingTheWindowPreset<br>PASS SidebarLayoutTests.ShortOverlayScrollsInsteadOfCrushingItsContents<br>PASS SidebarLayoutTests.SidebarSectionsAndHeaderSurviveFontChanges |
 | size | PASS CharacterSizeTests.LargerCharactersFitNarrowMessagesAndKeepCompactRowsSmall |
+| update-delivery | PASS ManualUpdateTests.ConfirmedManualStartCachesTheNewVersionAndPreservesRollbackAndFutureStage<br>PASS ManualUpdateTests.ManualFirstStartCachesTheVersionWhenNoVersionStateExists<br>PASS ManualUpdateTests.NewerDownloadedExecutableNeverHandsBackToAnOlderCachedVersion<br>PASS ManualUpdateTests.SameOrOlderManualExecutableCannotReplaceCurrentVersion<br>PASS UpdateDeliveryTests.FailedOrTamperedDownloadOffersRetryAndCannotStageUnverifiedBytes<br>PASS UpdateDeliveryTests.ManualCheckAutomaticallyDownloadsAndStagesWhenAutoIsSelected<br>PASS UpdateDeliveryTests.NotifyOnlyWaitsForDownloadButtonAndDoesNotRestartWithoutAClick<br>PASS UpdateDeliveryTests.ScheduledCheckUsesTheSameAutomaticDownloadPath |
 | windows-shell | PASS ShortcutTests.RealShellLinksUseTheFixedExecutableAndOriginalIconWithoutWatcherArguments |
 | 검토 | PASS ModParkingTests.ParkConfirmationStaysVisibleInAShortSettingsWindow<br>PASS ModParkingTests.ParkingRefusesWhenUnsureAndKeepsWhatItCannotRestore |
 | 요청-1 | PASS PanelAndLinkTests.ParticipantsOpenAsASidePanel |
@@ -219,14 +222,14 @@
 
 ## 측정값 (이 개발 PC에서 측정, 다른 PC 결과 아님)
 
-- 게임 구조 검사(실제 게임 파일 읽기 전용): 어셈블리 69개, 타입 10735개, 309 ms (목표 3,000 ms), 혼용 문제 0건
+- 게임 구조 검사(실제 게임 파일 읽기 전용): 어셈블리 69개, 타입 10735개, 329 ms (목표 3,000 ms), 혼용 문제 0건
 - 기본 밝게 원본 유지: subtext/window 대비 2.29:1 (4.5 기준 예외)
 - 기본 밝게 원본 유지: subtext/panel 대비 3.65:1 (4.5 기준 예외)
 - 기본 밝게 원본 유지: notice/pill 대비 3.31:1 (4.5 기준 예외)
 - 기본 밝게 원본 유지: warning/window 대비 4.00:1 (4.5 기준 예외)
 - scroll bar pictures: 72 (chat, saved rooms, participants, search; 6 themes x light/dark)
 - settings window pictures: 84 (6 themes x 2 x 7 categories), no Windows grey pixel
-- 3,000개 기록 읽기+묶기: 7 ms (목표 1,500 ms, 화면 그리기 제외), 관리 힙 증가 약 2 MB
+- 3,000개 기록 읽기+묶기: 8 ms (목표 1,500 ms, 화면 그리기 제외), 관리 힙 증가 약 2 MB
 - 내 말풍선 테스트(11pt): 실제 글자 폭 39px, 보이는 좌/우 여백 9/9px
 - 배치 계산 검사 조합 수: 1296 (너비 2 × 테마 6 × 채팅 모양 3 × 프리셋 4 × 색 위치 3 × 내 캐릭터 3)
-- 3,000개 표시(기록 읽기·묶기·배치·첫 그리기): 731 ms (목표 1,500 ms). 검사 프로세스 작업 집합 193 MB, 개인 바이트 140 MB — 검사 실행기 전체 값이라 앱 단독 값이 아님
+- 3,000개 표시(기록 읽기·묶기·배치·첫 그리기): 756 ms (목표 1,500 ms). 검사 프로세스 작업 집합 190 MB, 개인 바이트 141 MB — 검사 실행기 전체 값이라 앱 단독 값이 아님

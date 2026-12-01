@@ -217,7 +217,7 @@ namespace NyangTalk.App.Rendering
                 case OutgoingState.Unconfirmed: status = s.L("send.unconfirmed"); break;
                 case OutgoingState.Rejected: status = string.Format(s.L("send.rejected"), RejectReason(o.Reason, s)); break;
                 case OutgoingState.NotDelivered: status = s.L("send.notDelivered") + " · " + s.L("send.filtered")
-                    + (o.SymbolsOnlyHint ? " " + s.L("send.filteredSymbols") : o.PunctuationHint ? " " + s.L("send.filteredPunct") : ""); break;
+                    + (o.Reason == "capitalization" ? " " + s.L("send.filteredCaps") : o.SymbolsOnlyHint ? " " + s.L("send.filteredSymbols") : o.PunctuationHint ? " " + s.L("send.filteredPunct") : ""); break;
                 default: status = s.L("send.failed"); break;
             }
             var f = _m.Font(s, false, true);

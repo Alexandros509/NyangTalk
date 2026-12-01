@@ -1,5 +1,5 @@
 {
-  "contract_version": 4,
+  "contract_version": 5,
   "note": "Game members used for interoperability by the NyangTalk game component. Read from game metadata on 2026-11-19 (Steam buildid 26754239, Unity 6000.2.8f1).",
   "verified_fingerprints": [],
   "entries": [
@@ -142,6 +142,26 @@
       ],
       "returns": "System.Boolean",
       "required": true
+    },
+    {
+      "id": "speech.text",
+      "area": "ChatSend",
+      "assembly": "Assembly-CSharp",
+      "type": ["Vfx.CatSpeech"],
+      "kind": "field",
+      "name": ["_speechText"],
+      "returns": "TMPro.TMP_Text",
+      "required": false
+    },
+    {
+      "id": "speech.bubble",
+      "area": "ChatSend",
+      "assembly": "Assembly-CSharp",
+      "type": ["Vfx.CatSpeech"],
+      "kind": "field",
+      "name": ["_speechBubble"],
+      "returns": "UnityEngine.GameObject",
+      "required": false
     },
     {
       "id": "speech.send",
@@ -769,6 +789,17 @@
       "name": [
         "All"
       ],
+      "returns": "Crosstales.BWF.Model.Enum.ManagerMask",
+      "static": true,
+      "required": false
+    },
+    {
+      "id": "bwf.maskCapitalization",
+      "area": "ChatSend",
+      "assembly": "Assembly-CSharp-firstpass",
+      "type": ["Crosstales.BWF.Model.Enum.ManagerMask"],
+      "kind": "field",
+      "name": ["Capitalization"],
       "returns": "Crosstales.BWF.Model.Enum.ManagerMask",
       "static": true,
       "required": false

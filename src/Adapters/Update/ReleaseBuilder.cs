@@ -35,6 +35,8 @@ namespace NyangTalk.Adapters.Update
             var staged = _store.ActivateStaged(selfVersion);
             var target = staged ?? _store.Current;
             if (target == null || target == selfVersion || !File.Exists(_store.ExeFor(target))) return Outcome.RunSelf;
+            SemVersion self, cached;
+            if (SemVersion.TryParse(selfVersion, out self) && SemVersion.TryParse(target, out cached) && self > cached) return Outcome.RunSelf;
             Process p;
             try { p = Start(_store.ExeFor(target), "--from-launcher" + ForwardArgs); }
             catch (System.ComponentModel.Win32Exception) { p = null; }
@@ -107,7 +109,7 @@ namespace NyangTalk.Adapters.Update
         public long Sequence;
         public string MinFromVersion;
         public bool GamePayloadChanged;
-        public string GameComponentVersion = "0.1.5";
+        public string GameComponentVersion = Exchange.ComponentVersion;
         public string GameComponentAccepts = ">=0.1.0 <0.2.0";
         public Dictionary<string, string> Notes = new Dictionary<string, string>();
         public List<string> Revoked = new List<string>();
