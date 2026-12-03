@@ -25,6 +25,7 @@ namespace NyangTalk.Domain.Conversation
         public bool IsMine;
         /// <summary>Game run the component was in when it received the line (pairing requires the same run).</summary>
         public string GameSession;
+        public long EventSequence;
 
         public bool IsEmote { get { return Kind == MessageKind.Emote; } }
     }

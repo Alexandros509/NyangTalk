@@ -23,7 +23,7 @@ namespace NyangTalk.App
     /// The main window. Both layouts (30-SPEC) use the same control instances, so switching keeps the room, scroll,
     /// search text and draft by construction; only the sidebar and header arrangement change.
     /// </summary>
-    public sealed class MainForm : Form, IMessageFilter
+    public sealed partial class MainForm : Form, IMessageFilter
     {
         private readonly AppHost _host;
         private readonly ChatService _chat;
@@ -46,7 +46,7 @@ namespace NyangTalk.App
         public readonly Label HintLabel = new Label();
         public readonly Label CounterLabel = new Label();
         public readonly Label StorageLabel = new Label();
-        public readonly Label RoomTitle = new Label();
+        public readonly LinkLabel RoomTitle = new LinkLabel();
         public readonly Label RoomSub = new Label();
         public readonly FaceStack Faces = new FaceStack();
         public readonly IconButton SearchButton = new IconButton(IconKind.Search);
@@ -61,6 +61,7 @@ namespace NyangTalk.App
         public readonly HoverTips Tips = new HoverTips();
         public readonly IconButton ReconnectButton = new IconButton(IconKind.Refresh);
         public readonly Label NoticeLabel = new Label();
+        public readonly LinkLabel NoticeDetails = new LinkLabel();
         public readonly IconButton NoticeClose = new IconButton(IconKind.Close);
         public readonly TextBox SearchBox = new TextBox();
         public readonly Label SearchCount = new Label();
@@ -72,7 +73,7 @@ namespace NyangTalk.App
         public readonly IconButton CollapseButton = new IconButton(IconKind.ChevronLeft);
         public readonly IconButton ExpandButton = new IconButton(IconKind.ChevronRight);
         public readonly Button GlobalSearchButton = new Button();
-        public readonly Label CurrentHeader = new Label();
+        public readonly LinkLabel CurrentHeader = new LinkLabel();
         public readonly Button CurrentRoomButton = new Button();
         public readonly Label ArchiveHeader = new Label();
         public readonly ThemedList ArchiveList = new ThemedList();
@@ -105,6 +106,7 @@ namespace NyangTalk.App
         public MainForm(AppHost host)
         {
             _host = host; _chat = host.Chat; _prefs = host.Prefs;
+            _draftBook = new DraftBook(host.Docs);
             Text = string.Format(L("app.title"), AppVersion.Text);
             if (_host.Demo != null) Text += " · " + L("demo.title");
             KeyPreview = true;
@@ -112,6 +114,8 @@ namespace NyangTalk.App
             StartPosition = FormStartPosition.CenterScreen;
             Icon = AppIcon.Load();
             Build();
+            InitializeDraftView();
+            InitializeLobbyUi();
             ApplyStyle();
             ApplyWindowSize(true);
             ApplyLayoutFromSetting();
@@ -122,8 +126,9 @@ namespace NyangTalk.App
             FormClosing += (s, e) => _chat.SaveOutbox();
             _host.Bus.Subscribe<LobbyChanged>(e =>
             {
+                SwitchDraftView();
                 _dirty = true; RefreshArchive();
-                if (!_chat.IsArchivedView) DeletePortraits(_host.Portraits.LeaveRoom()); // 70-SPEC 2.2: pictures of the old room go
+                SyncPortraitScope(); // archive navigation keeps pictures from the same live game/lobby
             });
             _host.Bus.Subscribe<LinkStateChanged>(e => UpdateHeader());
             _host.Bus.Subscribe<NoticeRaised>(e => ShowNotice(e.Key, L(e.Text)));
@@ -142,17 +147,22 @@ namespace NyangTalk.App
             Deactivate += (s, e) => SetActiveForBorder(false);
             Resize += (s, e) => ApplyBorder();
             Activated += (s, e) => { _chat.WindowActive = true; _chat.Unread.OnActivated(Chat.IsAtBottom); UpdateBadges(); };
-            Deactivate += (s, e) => { _chat.WindowActive = false; };
+            Deactivate += (s, e) => { _chat.WindowActive = false; Chat.ReleaseSelection(); };
             Chat.BottomChanged += atBottom => { _chat.AtBottom = atBottom; _chat.Unread.OnScrolled(_chat.WindowActive && Form.ActiveForm == this, atBottom); UpdateBadges(); };
             Resize += (s, e) => ApplyLayoutFromSetting();
             RefreshArchive();
             System.Windows.Forms.Application.AddMessageFilter(this);
             FormClosed += (s, e) => System.Windows.Forms.Application.RemoveMessageFilter(this);
-            Disposed += (s, e) => { System.Windows.Forms.Application.RemoveMessageFilter(this); foreach (var font in _headerPillFonts.Values) font.Dispose(); };
+            Disposed += (s, e) => { StopBackgroundIo(); _timer.Dispose(); System.Windows.Forms.Application.RemoveMessageFilter(this); foreach (var font in _headerPillFonts.Values) font.Dispose(); };
         }
 
         public bool PreFilterMessage(ref Message m)
         {
+            if ((m.Msg == 0x0201 || m.Msg == 0x00A1) && !IsDisposed)
+            {
+                var target = Control.FromHandle(m.HWnd);
+                if (!(target is ToolStripDropDown) && target != Chat && (target == null || !Chat.Contains(target))) Chat.ReleaseSelection();
+            }
             if ((m.Msg == 0x0201 || m.Msg == 0x0204) && (SidebarOverlay || ParticipantsOverlay) && !IsDisposed)
             {
                 var c = Control.FromHandle(m.HWnd);
@@ -178,6 +188,7 @@ namespace NyangTalk.App
 
         public bool ReadGameAgain()
         {
+            if (BackgroundIoEnabled) { ReadGameAgainAsync(null); return false; }
             bool ok = true;
             try
             {
@@ -201,7 +212,22 @@ namespace NyangTalk.App
             BringToFront();
         }
 
-        public void StartTimer() { _timer.Start(); }
+        private SingleFlightIo _pollIo;
+        private UiHeartbeat _uiHeartbeat;
+        private Action<bool> _reconnectComplete;
+        private long _pollNumber, _reconnectAfter;
+        public void ReadGameAgainAsync(Action<bool> complete)
+        {
+            if (!BackgroundIoEnabled) { if (complete != null) complete(ReadGameAgain()); return; }
+            _reconnectComplete = complete; _reconnectAfter = _pollNumber + 1; _chat.Receive.Reset(); Tick();
+        }
+        public bool BackgroundIoEnabled { get { return _pollIo != null; } }
+        public void StartTimer()
+        {
+            if (_pollIo == null) { _pollIo = new SingleFlightIo(); _uiHeartbeat = new UiHeartbeat(_host.AddLog); _host.Exchange.BackgroundWrites = true; _host.Emotes.BackgroundSaves = true; }
+            _timer.Start();
+            _chat.UsePreparedRoomCache = true;
+        }
 
         // ---------------------------------------------------------------- build
 
@@ -240,6 +266,8 @@ namespace NyangTalk.App
             NoticeAction.AutoSize = false; NoticeAction.Visible = false; NoticeAction.Padding = new Padding(4, 0, 4, 0);
             NoticeAction.Click += (s, e) => { var cur = Notices.Current; if (cur != null && cur.Action != null) cur.Action(); };
             NoticeBand.Controls.Add(NoticeLabel); NoticeBand.Controls.Add(NoticeAction); NoticeBand.Controls.Add(NoticeClose);
+            NoticeBand.Controls.Add(NoticeDetails);
+            NoticeDetails.Visible = false; NoticeDetails.LinkClicked += (s, e) => { var cur = Notices.Current; if (cur != null) ShowDetails(cur.Details); };
             Notices.Changed += RenderNotice;
 
             // search bar
@@ -271,7 +299,7 @@ namespace NyangTalk.App
             Chat.PersonMenu += OnPersonMenu;
             Chat.Portrait = PortraitFor;
             Chat.Picture = PictureAt;
-            Chat.Layout2.EmoteOf = id => { EmoteInfo e; var st = _chat.Status; return st != null && st.Emotes.TryGetValue(id ?? "", out e) ? e : null; };
+            Chat.Layout2.EmoteOf = id => _host.Emotes.Find(id);
             Chat.EmoteSalt = eg => string.Join(",", eg.Entries.Select(e => { var i = Chat.Layout2.EmoteOf(e.EmoteId); return i == null ? "-" : (i.File != null && File.Exists(i.File) ? "p" : "n") + (i.Name ?? ""); }));
 
             Main.Dock = DockStyle.Fill;
@@ -1014,13 +1042,59 @@ namespace NyangTalk.App
 
         // ---------------------------------------------------------------- refresh
 
+        private int _emoteGeneration = -1;
+
         public void Tick()
         {
+            UpdateWorkNotice();
+            if (_pollIo != null)
+            {
+                _uiHeartbeat.Pulse("waiting-io");
+                var context = _chat.CapturePoll(); int days = _prefs.Settings.GetInt("chat.retentionDays");
+                long pollNumber = _pollNumber + 1;
+                bool started = _pollIo.Run(cancel => {
+                    if (_host.Demo != null) DemoStep();
+                    _host.Exchange.DrainWrites(cancel);
+                    cancel.ThrowIfCancellationRequested();
+                    var prepared = _chat.PreparePoll(context);
+                    if (_host.Exchange.LastPermitError != null) prepared.Notices.Add("auto.permitWriteFailed");
+                    cancel.ThrowIfCancellationRequested();
+                    if (!prepared.Superseded) prepared.AssetsChanged = _host.Emotes.Remember(prepared.Status == null ? null : prepared.Status.Emotes);
+                    if (DateTime.UtcNow.Minute == 0) RunRetention(days);
+                    return prepared;
+                }, action => { if (!IsDisposed && IsHandleCreated) BeginInvoke(action); else throw new ObjectDisposedException("chat window"); }, prepared => {
+                    _uiHeartbeat.Pulse("apply"); _chat.ApplyPrepared(prepared); if (prepared.AssetsChanged) _dirty = true; PaintPoll();
+                    if (pollNumber >= _reconnectAfter) { var complete = _reconnectComplete; _reconnectComplete = null; if (complete != null) complete(_chat.LastPollReadStatus && !prepared.Superseded); }
+                }, error => {
+                    _chat.InvalidatePreparedView();
+                    _host.AddLog("poll worker: " + error.GetType().Name + ": " + error.Message); ShowNotice("poll-io", L("history.readFailed"));
+                    if (pollNumber >= _reconnectAfter) { var complete = _reconnectComplete; _reconnectComplete = null; if (complete != null) complete(false); }
+                });
+                if (started) _pollNumber = pollNumber;
+                return;
+            }
             if (_host.Demo != null) DemoStep();
             if (DateTime.UtcNow.Minute == 0 && DateTime.UtcNow.Second < 1) RunRetention();
             try { _chat.Poll(); }
             catch (IOException ex) { _host.AddLog("poll: " + ex.Message); }
             catch (UnauthorizedAccessException ex) { _host.AddLog("poll: " + ex.Message); }
+            if (_host.Emotes.Remember(_chat.Status == null ? null : _chat.Status.Emotes)) _dirty = true;
+            PaintPoll();
+        }
+
+        private void PaintPoll()
+        {
+            PollLobbyState();
+            if (_host.Exchange.DamagedRecords != _reportedDamagedRecords)
+            { _reportedDamagedRecords = _host.Exchange.DamagedRecords; ShowNotice("history-damaged", L("history.damaged")); }
+            if (_chat.Status != null && _chat.CurrentLobbyId != null && !_chat.Areas.IsAvailable(FeatureArea.ChatReceive)) ShowNotice("receive-subscription", L("receive.subscription"));
+            else Notices.ClearKey("receive-subscription");
+            if (_emoteGeneration != _host.Emotes.Generation)
+            {
+                _emoteGeneration = _host.Emotes.Generation;
+                foreach (var path in _images.Keys.Where(p => p.StartsWith(_host.Emotes.Folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)).ToList()) { _images[path].Dispose(); _images.Remove(path); }
+                Chat.InvalidateLayout(); _dirty = true;
+            }
             UpdatePortraits();
             if (_dirty) RefreshChat();
             UpdateHeader();
@@ -1031,6 +1105,7 @@ namespace NyangTalk.App
         }
 
         private int _demoTick;
+        private long _reportedDamagedRecords;
         private void DemoStep()
         {
             var now = _host.Clock.UtcNow;
@@ -1044,7 +1119,8 @@ namespace NyangTalk.App
         {
             _dirty = false;
             _items = _chat.BuildTimeline(TimeZoneInfo.Local);
-            var outgoing = _chat.IsArchivedView ? new List<OutgoingMessage>() : _chat.Outbox.Pending.ToList();
+            var outgoing = _chat.Outbox.Pending.Where(o => o.LobbyId != null && o.LobbyId == _chat.ViewLobbyId).ToList();
+            Chat.Layout2.CanRetry = o => !_chat.IsArchivedView && o.LobbyId == _chat.CurrentLobbyId;
             Chat.SetContent(_items, outgoing, _chat.CanShowMore, _chat.Window.CanCollapse);
             if (SearchBar.Visible && SearchBox.Text.Length > 0) RunSearch(keepPosition: true);
         }
@@ -1069,6 +1145,7 @@ namespace NyangTalk.App
             else { title = L("room.noLobby"); sub = LinkText(); }
             if (_host.Demo != null) sub = L("demo.notice");
             RoomTitle.Text = title; RoomSub.Text = sub;
+            ApplyLobbyLinkStyle();
             Tips.Set(RoomSub, sub);   // the full sentence when the line is cut (30-SPEC 3장)
             CurrentRoomButton.Text = (st != null && st.Lobby != null ? (st.Lobby.Name ?? LobbyInfo.IdSuffix(st.Lobby.LobbyId)) : L("room.noLobby")) + "\n" + L("room.currentSub")
                 + (_chat.Unread.Unread > 0 ? "  (" + _chat.Unread.Unread + ")" : "");
@@ -1113,10 +1190,13 @@ namespace NyangTalk.App
             var cur = Notices.Current;
             if (cur == null) { NoticeBand.Visible = false; return; }
             NoticeLabel.Text = (cur.Kind == NoticeKind.Health ? "⚠ " : "") + cur.Text;
+            NoticeClose.Enabled = cur.Kind != NoticeKind.Operation || !Work.Active;
             NoticeAction.Visible = cur.ActionText != null;
             NoticeAction.Text = cur.ActionText ?? "";
             NoticeAction.PillText = NoticeAction.Text;
             NoticeAction.AccessibleName = cur.ActionText;
+            NoticeDetails.Visible = !string.IsNullOrEmpty(cur.Details);
+            NoticeDetails.Text = L("flow.details"); NoticeDetails.AccessibleName = NoticeDetails.Text;
             NoticeBand.Visible = true;
             FitNotice();
         }
@@ -1146,10 +1226,18 @@ namespace NyangTalk.App
                 if (below) NoticeAction.SetBounds(Math.Max(left, left + textW - btnW), textH + 12, Math.Min(btnW, inner - closeW - 6), btnH);
                 else NoticeAction.SetBounds(NoticeClose.Left - 6 - btnW, (rowH - btnH) / 2, btnW, btnH);
             }
+            if (NoticeDetails.Visible)
+            {
+                NoticeDetails.Font = NoticeAction.Font; NoticeDetails.LinkColor = NoticeDetails.ActiveLinkColor = NoticeLabel.ForeColor;
+                int detailsH = NoticeDetails.Font.Height + 4;
+                NoticeDetails.SetBounds(left, h + 1, Math.Max(40, inner - closeW - 6), detailsH);
+                NoticeBand.Height = h + detailsH + 6;
+            }
         }
 
         public void UpdateComposerState()
         {
+            _chat.RoomChangePending = _host.Lobby.ChangingRoom || Work.ChangesFiles;
             var oldHint = HintLabel.Text; var oldCounter = CounterLabel.Text;
             int len = Outbox.Length(Input.Text);
             int limit = _chat.CharLimit;
@@ -1158,7 +1246,7 @@ namespace NyangTalk.App
             bool lockedInput = _chat.IsArchivedView || _chat.Areas.SendLocked;
             Input.ReadOnly = lockedInput;
             SendButton.Enabled = Input.Text.Trim().Length > 0 && (block == SendBlock.None || block == SendBlock.Duplicate);
-            if (block == SendBlock.TooLong || block == SendBlock.Disconnected || block == SendBlock.Archived || block == SendBlock.NotAllowed)
+            if (block == SendBlock.TooLong || block == SendBlock.Disconnected || block == SendBlock.Archived || block == SendBlock.NotAllowed || block == SendBlock.ComponentUpdate || block == SendBlock.Working)
                 HintLabel.Text = L("send.blocked." + block);
             else HintLabel.Text = L("send.hint");
             if (oldHint != HintLabel.Text || oldCounter.Length != CounterLabel.Text.Length) LayoutComposer();
@@ -1201,24 +1289,42 @@ namespace NyangTalk.App
         // ---------------------------------------------------------------- portraits
 
         private readonly Dictionary<string, Image> _images = new Dictionary<string, Image>(StringComparer.OrdinalIgnoreCase);
+        private string _portraitLobby, _portraitSession;
+
+        private void SyncPortraitScope()
+        {
+            var status = _chat.Status;
+            var lobby = status == null || status.Lobby == null ? null : status.Lobby.LobbyId;
+            var session = status == null ? null : status.GameSession;
+            if (_portraitLobby == lobby && _portraitSession == session) return;
+            _portraitLobby = lobby; _portraitSession = session;
+            DeletePortraits(_host.Portraits.LeaveRoom());
+        }
 
         private void UpdatePortraits()
         {
+            SyncPortraitScope();
             if (!_prefs.Settings.GetBool("char.show")) return;
             var now = _host.Clock.UtcNow;
-            foreach (var row in _host.Exchange.ReadAppearance())
+            bool changed = false;
+            foreach (var row in BackgroundIoEnabled ? _chat.Appearance : _host.Exchange.ReadAppearance())
             {
                 if (row.SteamId == null) continue;
                 var key = new NyangTalk.Domain.Appearance.AppearanceKey(row.Skin, row.Hat);
+                var previous = _host.Portraits.For(row.SteamId);
                 _host.Portraits.SetLook(row.SteamId, key, now);
                 var have = _host.Portraits.For(row.SteamId);
-                if (row.PortraitFile != null && File.Exists(row.PortraitFile) && (have == null || !have.Key.Equals(key) || have.File != row.PortraitFile)) { _host.Portraits.OnRendered(key, row.PortraitFile, now); _dirty = true; Chat.InvalidateLayout(); }
+                if (!ReferenceEquals(previous, have)) changed = true; // a ready shared look can bind to a new sender
+                if (row.PortraitFile != null && File.Exists(row.PortraitFile) && (have == null || !have.Key.Equals(key) || have.File != row.PortraitFile)) { _host.Portraits.OnRendered(key, row.PortraitFile, now); changed = true; }
                 if (row.PortraitFile != null && _prefs.Settings.Get("char.scope") == "face")
                 {
                     var face = NyangTalk.Shared.PortraitFiles.FaceVariant(row.PortraitFile);
-                    if (!_images.ContainsKey(face) && File.Exists(face)) Chat.Invalidate();
+                    if (!_images.ContainsKey(face) && File.Exists(face)) changed = true;
                 }
             }
+            // The painter resolves the portrait at paint time; its rectangle depends on settings,
+            // not the bitmap. Keep cached message geometry, selection and scroll when pixels arrive.
+            if (changed) Chat.Invalidate();
         }
 
         private Image PictureAt(string file)
@@ -1343,7 +1449,9 @@ namespace NyangTalk.App
         {
             var message = _chat.Outbox.Find(requestId);
             if (message == null || !message.NeedsAction) return;
-            var draft = Input.Text;
+            bool here = !_chat.IsArchivedView && message.LobbyId != null && message.LobbyId == _chat.CurrentLobbyId;
+            if (message.LobbyId == null) { ShowNotice("draft-origin", L("draft.unknownOrigin")); return; }
+            var draft = here ? Input.Text : _draftBook.Get(message.LobbyId);
             string expected;
             if (draft.Length > 0 && draft != message.Text && (!replaceDraft || !_restoreDrafts.TryGetValue(requestId, out expected) || expected != draft))
             {
@@ -1351,9 +1459,9 @@ namespace NyangTalk.App
                 RefreshChat();
                 return;
             }
-            Input.Text = message.Text;
-            Input.SelectionStart = Input.Text.Length;
-            Input.Focus();
+            _draftBook.Set(message.LobbyId, message.Text);
+            if (here) { Input.Text = message.Text; Input.SelectionStart = Input.Text.Length; Input.Focus(); }
+            else { if (!_draftBook.Save()) ShowNotice("draft-save", L("draft.saveFailed")); else ShowNotice("draft-restored", L("draft.originalRoom")); }
             _restoreDrafts.Remove(requestId);
             RefreshChat();
         }
@@ -1459,7 +1567,9 @@ namespace NyangTalk.App
         {
             int i = ArchiveList.SelectedIndex;
             if (i < 0 || i >= _archive.Count) return;
-            _chat.OpenArchived(_archive[i].LobbyId, _archive[i].Name);
+            try { _chat.OpenArchived(_archive[i].LobbyId, _archive[i].Name); }
+            catch (IOException ex) { _host.AddLog("archive read: " + ex.Message); ShowNotice("history-read", L("history.readFailed")); return; }
+            catch (UnauthorizedAccessException ex) { _host.AddLog("archive read: " + ex.Message); ShowNotice("history-read", L("history.readFailed")); return; }
             _dirty = true; RefreshChat(); UpdateHeader();
         }
 
@@ -1470,6 +1580,7 @@ namespace NyangTalk.App
             if (MessageBox.Show(this, L("archive.deleteConfirm"), "NyangTalk", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
             if (_chat.ArchivedLobbyId == _archive[i].LobbyId) _chat.CloseArchived();
             _host.History.DeleteRoom(_archive[i].LobbyId);
+            _chat.InvalidateRoomsCache();
             RefreshArchive();
         }
 
@@ -1523,15 +1634,14 @@ namespace NyangTalk.App
         /// <summary>Unsent draft survives restarts (20-SPEC 4장 7번, 01-OVERVIEW 3장 7번).</summary>
         public void SaveDraft()
         {
-            _host.Docs.Save("draft", new Dictionary<string, object> { { "text", Input.Text } });
+            if (!_draftArchived) _draftBook.Set(_draftLobby, Input.Text);
+            if (!_draftBook.Save()) ShowNotice("draft-save", L("draft.saveFailed"));
         }
 
         public void RestoreDraft()
         {
-            string broken;
-            var d = _host.Docs.Load("draft", out broken);
-            object t;
-            if (d != null && d.TryGetValue("text", out t) && t is string && Input.Text.Length == 0) Input.Text = (string)t;
+            if (Input.Text.Length == 0 && !_chat.IsArchivedView) Input.Text = _draftBook.Get(_chat.CurrentLobbyId);
+            UpdateRecoveredDraftNotice();
         }
 
         public Action<string> SettingsOpener;
@@ -1554,12 +1664,16 @@ namespace NyangTalk.App
         /// <summary>Records older than the retention period are removed at most once a day (90-SPEC 2장).</summary>
         public void RunRetention()
         {
+            RunRetention(_prefs.Settings.GetInt("chat.retentionDays"));
+        }
+
+        private void RunRetention(int days)
+        {
             string broken;
             var d = _host.Docs.Load("retention", out broken);
             var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
             object last;
             if (d != null && d.TryGetValue("last", out last) && (last as string) == today) return;
-            int days = _prefs.Settings.GetInt("chat.retentionDays");
             try
             {
                 _host.Exchange.WriteRetention(days);
@@ -1574,9 +1688,17 @@ namespace NyangTalk.App
             _host.Docs.Save("retention", new Dictionary<string, object> { { "last", today } });
         }
 
-        protected override void OnFormClosed(FormClosedEventArgs e)
+        private void StopBackgroundIo()
         {
             _timer.Stop();
+            _reconnectComplete = null;
+            if (_pollIo != null) _pollIo.Dispose();
+            if (_uiHeartbeat != null) _uiHeartbeat.Dispose();
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            StopBackgroundIo();
             DeletePortraits(_host.Portraits.Clear());
             base.OnFormClosed(e);
         }

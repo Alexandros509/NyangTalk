@@ -71,7 +71,7 @@ namespace NyangTalk.Tests
             foreach (var fam in NyangTalk.App.Platform.Fonts.Bundled.Keys)
             {
                 var f = NyangTalk.App.Platform.Fonts.Family(fam);
-                A.True(f != null && f.Name == fam, "bundled family loads: " + fam);
+                A.True(f != null && f.Name == fam, "bundled family loads: " + fam + " (actual: " + (f == null ? "missing" : f.Name) + ")");
                 A.True(f.IsStyleAvailable(System.Drawing.FontStyle.Bold), fam + " has bold");
                 using (var font = NyangTalk.App.Platform.Fonts.Create(fam, 10f))
                 {
@@ -81,6 +81,28 @@ namespace NyangTalk.Tests
                 }
             }
             A.Eq("pretendard", NyangTalk.Domain.Preferences.Settings.Def("screen.font").Default, "Pretendard is the default");
+        }
+
+        [Test("90-1,fonts,integrity")]
+        public static void BundledFontsRemainUsableAfterOtherFamiliesLoadAndGarbageCollection()
+        {
+            var names = NyangTalk.App.Platform.Fonts.Bundled.Keys.ToArray();
+            var fonts = names.Select(name => NyangTalk.App.Platform.Fonts.Create(name, 11f)).ToArray();
+            try
+            {
+                var widths = fonts.Select(font => System.Windows.Forms.TextRenderer.MeasureText("가나다 ABC", font).Width).ToArray();
+                var jobs = Enumerable.Range(0, 12).Select(n => System.Threading.Tasks.Task.Run(() => {
+                    for (int k = 0; k < 8; k++) using (var font = NyangTalk.App.Platform.Fonts.Create(names[(n + k) % names.Length], 10f, System.Drawing.FontStyle.Bold))
+                        A.True(font.Height > 0, "worker-created font remains usable");
+                })).ToArray();
+                System.Threading.Tasks.Task.WaitAll(jobs); GC.Collect(); GC.WaitForPendingFinalizers();
+                for (int i = 0; i < fonts.Length; i++)
+                {
+                    A.Eq(names[i], fonts[i].FontFamily.Name, "original family remains registered");
+                    A.Eq(widths[i], System.Windows.Forms.TextRenderer.MeasureText("가나다 ABC", fonts[i]).Width, "GDI measurement remains stable after lazy registration and collection");
+                }
+            }
+            finally { foreach (var font in fonts) font.Dispose(); }
         }
 
         [Test("40-1.1,LGPL")]

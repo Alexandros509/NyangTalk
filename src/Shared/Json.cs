@@ -34,8 +34,9 @@ namespace NyangTalk.Shared
             while (i < s.Length && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r')) i++;
         }
 
-        private static object ParseValue(string s, ref int i)
+        private static object ParseValue(string s, ref int i, int depth = 0)
         {
+            if (depth > 32) throw new FormatException("JSON nesting limit");
             SkipWs(s, ref i);
             if (i >= s.Length) throw new FormatException("unexpected end");
             char c = s[i];
@@ -53,7 +54,8 @@ namespace NyangTalk.Shared
                     SkipWs(s, ref i);
                     if (s[i] != ':') throw new FormatException("expected : at " + i);
                     i++;
-                    d[key] = ParseValue(s, ref i);
+                    if (d.ContainsKey(key)) throw new FormatException("duplicate JSON key");
+                    d[key] = ParseValue(s, ref i, depth + 1);
                     SkipWs(s, ref i);
                     if (s[i] == ',') { i++; continue; }
                     if (s[i] == '}') { i++; return d; }
@@ -68,7 +70,7 @@ namespace NyangTalk.Shared
                 if (s[i] == ']') { i++; return l; }
                 while (true)
                 {
-                    l.Add(ParseValue(s, ref i));
+                    l.Add(ParseValue(s, ref i, depth + 1));
                     SkipWs(s, ref i);
                     if (s[i] == ',') { i++; continue; }
                     if (s[i] == ']') { i++; return l; }

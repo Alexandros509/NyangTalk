@@ -1,0 +1,5 @@
+{
+  "ko": "고양이 이미지 지연과 정상 설치를 이전 모드로 오인하던 문제를 수정했습니다. 로비 코드 참가·나가기, 로비별 초안, 통합 연결 설치·진행·취소 안내를 추가하고 대화·설치·업데이트 복구를 보강했습니다. 구형 구성요소는 설정 → 연결 → 연결 설치·업데이트에서 0.1.7로 갱신하고 게임을 재시작하세요. 이미 0.1.7을 쓰면 화면 수정은 메신저 업데이트로 적용됩니다.",
+  "en": "Fixed delayed cat images and false earlier-mod detection. Added lobby entry/exit, per-lobby drafts and unified setup with progress and cancellation; hardened chat, install and update recovery. Update older connectors to 0.1.7 through Settings → Connection and restart the game. With 0.1.7 already installed, UI fixes need only the messenger update.",
+  "ja": "猫画像の遅延と正常な接続ファイルの誤判定を修正しました。ロビーへの参加・退出、ロビー別下書き、接続設定・進行・取消を統合し、会話・インストール・更新の復旧を強化しました。旧コンポーネントは設定 → 接続で0.1.7に更新し、ゲームを再起動してください。0.1.7を導入済みの場合、画面の修正はアプリの更新で反映されます。"
+}

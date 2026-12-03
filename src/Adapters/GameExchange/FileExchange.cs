@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Security.Cryptography;
+using System.Threading;
 using NyangTalk.Adapters.Storage;
 using NyangTalk.Application;
 using NyangTalk.Domain.Conversation;
@@ -13,11 +15,16 @@ using NyangTalk.Shared;
 namespace NyangTalk.Adapters.GameExchange
 {
     /// <summary>File-based exchange channel (40-SPEC 4장).</summary>
-    public sealed class FileExchange : IGameExchange
+    public sealed partial class FileExchange : IGameExchange, IContextualGameExchange
     {
         private readonly string _dir;
         private readonly Dictionary<string, long> _offsets = new Dictionary<string, long>(StringComparer.Ordinal);
         private readonly Dictionary<string, long> _uncommitted = new Dictionary<string, long>(StringComparer.Ordinal);
+        public const int MaxReadBytes = 256 * 1024, MaxLineBytes = 64 * 1024, MaxBatchLines = 256, ReceiptWindow = 8192;
+        private readonly Dictionary<string, List<string>> _seen = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        private readonly Dictionary<string, bool> _skipping = new Dictionary<string, bool>(), _pendingSkipping = new Dictionary<string, bool>();
+        public long DamagedRecords { get; private set; }
+        public long LastReadBytes { get; private set; }
         private readonly byte[] _key;
         private readonly IDocumentStore _offsetStore;
         public DateTime? LastStatusFileTimeUtc;
@@ -29,6 +36,8 @@ namespace NyangTalk.Adapters.GameExchange
             Directory.CreateDirectory(dir);
             Directory.CreateDirectory(Path.Combine(dir, Exchange.OutboxDir));
             Directory.CreateDirectory(Path.Combine(dir, Exchange.ResultsDir));
+            Directory.CreateDirectory(Path.Combine(dir, LobbyWire.Requests));
+            Directory.CreateDirectory(Path.Combine(dir, LobbyWire.Results));
             _key = Exchange.NewKey();
             // A new session key each app start: requests from an earlier run (or anyone without this key) are refused.
             AtomicFile.WriteAllText(Path.Combine(dir, Exchange.SessionKeyFile), Convert.ToBase64String(_key));
@@ -75,19 +84,24 @@ namespace NyangTalk.Adapters.GameExchange
                 if (o.TryGetValue("last_ids", out ids) && ids is List<object>) _lastIds[kv.Key] = new HashSet<string>(((List<object>)ids).OfType<string>());
                 object tail;
                 if (o.TryGetValue("tail", out tail) && tail is string) _tail[kv.Key] = (string)tail;
+                object seen, skipping;
+                if (o.TryGetValue("seen_ids", out seen) && seen is List<object>) _seen[kv.Key] = ((List<object>)seen).OfType<string>().Take(ReceiptWindow).ToList();
+                if (o.TryGetValue("skipping", out skipping) && skipping is bool) _skipping[kv.Key] = (bool)skipping;
             }
         }
 
         private void SaveOffsets()
         {
             if (_offsetStore == null) return;
-            _offsetStore.Save("exchange-offsets", _offsets.ToDictionary(kv => kv.Key, kv => (object)new Dictionary<string, object>
+            if (!_offsetStore.Save("exchange-offsets", _offsets.ToDictionary(kv => kv.Key, kv => (object)new Dictionary<string, object>
             {
                 { "offset", kv.Value },
                 { "last_ticks", _lastTicks.ContainsKey(kv.Key) ? _lastTicks[kv.Key] : 0L },
                 { "last_ids", _lastIds.ContainsKey(kv.Key) ? _lastIds[kv.Key].Cast<object>().ToList() : new List<object>() },
-                { "tail", _tail.ContainsKey(kv.Key) ? _tail[kv.Key] : null }
-            }));
+                { "tail", _tail.ContainsKey(kv.Key) ? _tail[kv.Key] : null },
+                { "seen_ids", _seen.ContainsKey(kv.Key) ? _seen[kv.Key].Cast<object>().ToList() : new List<object>() },
+                { "skipping", _skipping.ContainsKey(kv.Key) && _skipping[kv.Key] }
+            }))) throw new IOException("exchange checkpoint not saved");
         }
 
         /// <summary>Tells the game component how long to keep exchange lines (same period as the records).</summary>
@@ -120,8 +134,10 @@ namespace NyangTalk.Adapters.GameExchange
         private Dictionary<string, object> ReadJson(string name)
         {
             string text;
-            try { text = AtomicFile.ReadAllText(Path.Combine(_dir, name)); }
+            try { text = new UTF8Encoding(false, true).GetString(ExchangeFiles.ReadAllBytes(Path.Combine(_dir, name), name == Exchange.StatusFile ? 1024 * 1024 : ExchangeFiles.MaxControlBytes)); }
             catch (IOException) { return null; }
+            catch (InvalidDataException) { return null; }
+            catch (DecoderFallbackException) { return null; }
             object o;
             if (text == null || !Json.TryParse(text, out o)) return null;
             return Json.Obj(o);
@@ -153,7 +169,16 @@ namespace NyangTalk.Adapters.GameExchange
                 };
             }
             s.GameSession = Json.Str(d, "game_session");
+            _gameSession = s.GameSession;
+            s.SendRequestVersion = (int)Json.Long(d, "request_version", 1);
+            s.LobbyCommandVersion = (int)Json.Long(d, "lobby_command_version", 0);
+            s.CanJoinLobby = Json.Bool(d, "can_join_lobby", false);
+            s.CanLeaveLobby = Json.Bool(d, "can_leave_lobby", false);
+            s.LobbyControlSupported = Json.Bool(d, "lobby_control_supported", false);
+            s.LobbyOperationId = Json.Str(d, "lobby_action_id"); s.LobbyOperationPhase = Json.Str(d, "lobby_action_phase");
+            if (s.SendRequestVersion < Exchange.RequestVersion) { s.CanSend = false; s.NeedsSendUpdate = true; }
             if (d.ContainsKey("chat_events") && d["chat_events"] != null) s.ChatEvents = Json.Long(d, "chat_events", 0);
+            if (d.ContainsKey("room_event_sequence")) s.RoomEvents = Json.Long(d, "room_event_sequence", 0);
             var emotes = Json.Obj(d.ContainsKey("emotes") ? d["emotes"] : null);
             if (emotes != null)
                 foreach (var kv in emotes)
@@ -178,36 +203,70 @@ namespace NyangTalk.Adapters.GameExchange
             if (!File.Exists(path)) return result;
             long offset;
             _offsets.TryGetValue(name, out offset);
-            byte[] chunk;
+            byte[] chunk; bool skipping; _skipping.TryGetValue(name, out skipping);
             using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
                 string tail;
                 // file was trimmed or replaced (shorter, or different bytes before the stored position): start over,
                 // skipping what was already stored
-                if (fs.Length < offset || (offset > 0 && _tail.TryGetValue(name, out tail) && tail != null && TailAt(fs, offset) != tail)) offset = 0;
+                if (fs.Length < offset || (offset > 0 && _tail.TryGetValue(name, out tail) && tail != null && TailAt(fs, offset) != tail)) { offset = 0; skipping = false; }
                 if (fs.Length == offset) return result;
                 fs.Seek(offset, SeekOrigin.Begin);
-                chunk = new byte[fs.Length - offset];
+                chunk = new byte[(int)Math.Min(MaxReadBytes, fs.Length - offset)];
                 int read = 0;
                 while (read < chunk.Length) { int n = fs.Read(chunk, read, chunk.Length - read); if (n <= 0) break; read += n; }
                 if (read < chunk.Length) Array.Resize(ref chunk, read);
             }
-            int lastNl = Array.LastIndexOf(chunk, (byte)'\n');
-            if (lastNl < 0) return result; // only a line still being written: leave it for the next read
-            var text = Encoding.UTF8.GetString(chunk, 0, lastNl + 1);
-            _uncommitted[name] = offset + lastNl + 1;
-            long lastTicks; _lastTicks.TryGetValue(name, out lastTicks);
-            HashSet<string> lastIds; _lastIds.TryGetValue(name, out lastIds);
-            foreach (var line in text.Split('\n'))
+            LastReadBytes = chunk.Length;
+            List<string> seen; _seen.TryGetValue(name, out seen);
+            var receipts = new HashSet<string>(seen ?? new List<string>(), StringComparer.Ordinal);
+            int begin = 0, consumed = 0, lines = 0;
+            var strict = new UTF8Encoding(false, true);
+            for (int end = 0; end < chunk.Length && lines < MaxBatchLines; end++)
             {
-                if (line.Length == 0) continue;
-                var m = ParseMessageLine(line.TrimEnd('\r'), lobbyId);
-                if (m == null) continue;
-                if (offset == 0 && lastTicks > 0 && (m.TimestampUtc.Ticks < lastTicks || (m.TimestampUtc.Ticks == lastTicks && lastIds != null && lastIds.Contains(m.Id)))) continue;
-                result.Add(m);
+                if (chunk[end] != (byte)'\n') continue;
+                int length = end - begin; lines++;
+                if (skipping) skipping = false;
+                else if (length > 0)
+                {
+                    ChatMessage m = null;
+                    if (length <= MaxLineBytes)
+                    {
+                        try { m = ParseMessageLine(strict.GetString(chunk, begin, length).TrimEnd('\r'), lobbyId); }
+                        catch (DecoderFallbackException) { }
+                    }
+                    if (m == null || string.IsNullOrEmpty(m.Id) || m.LobbyId != lobbyId) Quarantine(name, offset + begin, chunk, begin, length, length > MaxLineBytes ? "oversized" : "invalid-record");
+                    else if (!receipts.Contains(m.Id)) { result.Add(m); receipts.Add(m.Id); }
+                }
+                begin = consumed = end + 1;
             }
+            // A bounded fragment of an overlong line is quarantined and discarded up to its eventual newline.
+            if (lines < MaxBatchLines && chunk.Length - begin > MaxLineBytes)
+            {
+                Quarantine(name, offset + begin, chunk, begin, chunk.Length - begin, "oversized-fragment");
+                consumed = chunk.Length; skipping = true;
+            }
+            if (consumed == 0) return result;
+            _uncommitted[name] = offset + consumed; _pendingSkipping[name] = skipping;
             _batch[name] = result;
             return result;
+        }
+
+        private void Quarantine(string file, long offset, byte[] bytes, int begin, int length, string reason, long sourceLength = -1)
+        {
+            int sample = Math.Min(length, MaxLineBytes); var raw = new byte[sample]; Buffer.BlockCopy(bytes, begin, raw, 0, sample);
+            long total = sourceLength < 0 ? length : sourceLength;
+            string digest; using (var sha = SHA256.Create()) digest = BitConverter.ToString(sha.ComputeHash(raw)).Replace("-", "");
+            var folder = Path.Combine(_dir, "quarantine"); Directory.CreateDirectory(folder);
+            var path = Path.Combine(folder, file + "-" + offset + "-" + digest + ".json");
+            if (File.Exists(path)) return;
+            // Retention is explicit in each record; oversized input preserves a sample and its full fragment length.
+            foreach (var old in Directory.GetFiles(folder, "*.json").OrderBy(File.GetCreationTimeUtc).Take(Math.Max(0, Directory.GetFiles(folder, "*.json").Length - 127))) File.Delete(old);
+            AtomicFile.WriteAllText(path, Json.Write(new Dictionary<string, object> {
+                { "file", file }, { "offset", offset }, { "length", total }, { "reason", reason },
+                { "sample_base64", Convert.ToBase64String(raw) }, { "sample_truncated", sample < total }, { "retained_records", 128L }
+            }));
+            DamagedRecords++;
         }
 
         public void CommitRead(string lobbyId)
@@ -216,6 +275,7 @@ namespace NyangTalk.Adapters.GameExchange
             long next;
             if (!_uncommitted.TryGetValue(name, out next)) return;
             _offsets[name] = next;
+            bool skipping; if (_pendingSkipping.TryGetValue(name, out skipping)) _skipping[name] = skipping;
             _uncommitted.Remove(name);
             try
             {
@@ -226,6 +286,9 @@ namespace NyangTalk.Adapters.GameExchange
             List<ChatMessage> batch;
             if (_batch.TryGetValue(name, out batch) && batch.Count > 0)
             {
+                List<string> seen; if (!_seen.TryGetValue(name, out seen)) _seen[name] = seen = new List<string>();
+                foreach (var m in batch) if (!seen.Contains(m.Id)) seen.Add(m.Id);
+                if (seen.Count > ReceiptWindow) seen.RemoveRange(0, seen.Count - ReceiptWindow);
                 var max = batch.Max(m => m.TimestampUtc.Ticks);
                 long prev; _lastTicks.TryGetValue(name, out prev);
                 if (max > prev) { _lastTicks[name] = max; _lastIds[name] = new HashSet<string>(); }
@@ -242,6 +305,8 @@ namespace NyangTalk.Adapters.GameExchange
             var d = Json.Obj(o);
             if (d == null) return null;
             var schema = Json.Str(d, "schema");
+            var checksum = Json.Str(d, "record_sha256");
+            if (checksum != null && checksum != Exchange.MessageChecksum(d)) return null;
             if (schema == null || !schema.StartsWith("1.", StringComparison.Ordinal)) return null; // unknown MAJOR: not read
             DateTime t;
             if (!Exchange.TryIso(Json.Str(d, "time_utc"), out t)) return null;
@@ -251,7 +316,7 @@ namespace NyangTalk.Adapters.GameExchange
                 Id = Json.Str(d, "id"), LobbyId = Json.Str(d, "lobby_id") ?? lobbyId, SenderId = Json.Str(d, "sender_id"),
                 SenderName = Json.Str(d, "sender_name"), Body = Json.Str(d, "body") ?? "",
                 Kind = kind == "emote" ? MessageKind.Emote : (kind == "text" || kind == null ? MessageKind.Text : MessageKind.Other),
-                EmoteId = Json.Str(d, "emote_id"), TimestampUtc = t, IsMine = Json.Bool(d, "mine", false), GameSession = Json.Str(d, "game_session")
+                EmoteId = Json.Str(d, "emote_id"), TimestampUtc = t, IsMine = Json.Bool(d, "mine", false), GameSession = Json.Str(d, "game_session"), EventSequence = Json.Long(d, "event_sequence", 0)
             };
         }
 
@@ -289,22 +354,47 @@ namespace NyangTalk.Adapters.GameExchange
 
         public void WriteSendRequest(string requestId, string lobbyId, string text, DateTime nowUtc)
         {
-            var req = Exchange.MakeRequest(_key, requestId, lobbyId, text, nowUtc);
+            WriteSendRequest(requestId, lobbyId, text, nowUtc, _gameSession);
+        }
+
+        public void WriteSendRequest(string requestId, string lobbyId, string text, DateTime nowUtc, string gameSession)
+        {
+            var req = Exchange.MakeRequest(_key, requestId, lobbyId, text, nowUtc, gameSession);
+            if (BackgroundWrites)
+            {
+                lock (_writeGate) { if (_sendQueue.Count >= 16) throw new IOException("send queue full"); _sendQueue.Enqueue(req); }
+                return;
+            }
             AtomicFile.WriteAllText(Path.Combine(_dir, Exchange.OutboxDir, requestId + ".json"), Json.Write(req));
         }
+
+        private string _gameSession;
 
         public List<SendResultRow> ReadResults()
         {
             var r = new List<SendResultRow>();
+            lock (_writeGate) { r.AddRange(_writeResults); _writeResults.Clear(); }
             var dir = Path.Combine(_dir, Exchange.ResultsDir);
             if (!Directory.Exists(dir)) return r;
-            foreach (var f in Directory.GetFiles(dir, "*.json"))
+            foreach (var f in Directory.EnumerateFiles(dir, "*.json").Take(MaxBatchLines))
             {
-                string text;
-                try { text = AtomicFile.ReadAllText(f); } catch (IOException) { continue; }
+                byte[] raw;
+                try { if (!ExchangeFiles.TryReadAllBytes(f, out raw)) continue; }
+                catch (InvalidDataException)
+                {
+                    using (var stream = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    { raw = new byte[MaxLineBytes]; int n = stream.Read(raw, 0, raw.Length); Quarantine(Path.GetFileName(f), 0, raw, 0, n, "oversized-result", stream.Length); }
+                    File.Delete(f); continue;
+                }
+                catch (IOException) { continue; }
+                string text = null;
+                try { text = new UTF8Encoding(false, true).GetString(raw); } catch (DecoderFallbackException) { }
                 object o;
-                if (text == null || !Json.TryParse(text, out o)) continue;
-                var d = Json.Obj(o);
+                var d = text != null && Json.TryParse(text, out o) ? Json.Obj(o) : null;
+                if (d == null || (Json.Long(d, "request_version", 1) >= Exchange.RequestVersion && Json.Str(d, "request_id") != Path.GetFileNameWithoutExtension(f)))
+                { Quarantine(Path.GetFileName(f), 0, raw, 0, raw.Length, "invalid-result"); File.Delete(f); continue; }
+                var session = Json.Str(d, "game_session");
+                if (Json.Long(d, "request_version", 1) >= Exchange.RequestVersion && session != _gameSession) { File.Delete(f); continue; }
                 var kind = Json.Str(d, "result");
                 // anything not clearly delivered/rejected is "확인 못 함", never shown as a firm result
                 SendResultKind k = kind == "delivered" ? SendResultKind.Delivered : (kind == "rejected" ? SendResultKind.Rejected : (kind == "filtered" ? SendResultKind.Filtered : SendResultKind.Timeout));
@@ -315,6 +405,7 @@ namespace NyangTalk.Adapters.GameExchange
         }
 
         private long _chestLogOffset = -1;
+        private bool _chestLogSkipping;
 
         /// <summary>New lines of the game component's chest log since the last call (first call skips old lines).</summary>
         public List<ChestLogRow> ReadChestLog()
@@ -324,18 +415,25 @@ namespace NyangTalk.Adapters.GameExchange
             if (!File.Exists(p)) { _chestLogOffset = 0; return r; }
             using (var fs = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
-                if (_chestLogOffset < 0 || fs.Length < _chestLogOffset) { _chestLogOffset = fs.Length; return r; }
+                if (_chestLogOffset < 0 || fs.Length < _chestLogOffset) { _chestLogOffset = fs.Length; _chestLogSkipping = false; return r; }
                 if (fs.Length == _chestLogOffset) return r;
                 fs.Seek(_chestLogOffset, SeekOrigin.Begin);
-                var buf = new byte[fs.Length - _chestLogOffset];
+                var buf = new byte[(int)Math.Min(MaxReadBytes, fs.Length - _chestLogOffset)];
                 int read = fs.Read(buf, 0, buf.Length);
+                if (read == 0) return r;
                 int last = Array.LastIndexOf(buf, (byte)'\n', read - 1);
-                if (last < 0) return r;
+                if (last < 0)
+                {
+                    if (read == MaxReadBytes) { _chestLogOffset += read; _chestLogSkipping = true; }
+                    return r;
+                }
                 _chestLogOffset += last + 1;
-                foreach (var line in Encoding.UTF8.GetString(buf, 0, last + 1).Split('\n'))
+                int begin = _chestLogSkipping ? Array.IndexOf(buf, (byte)'\n', 0, last + 1) + 1 : 0;
+                _chestLogSkipping = false;
+                foreach (var line in Encoding.UTF8.GetString(buf, begin, last + 1 - begin).Split('\n'))
                 {
                     object o;
-                    if (line.Length == 0 || !Json.TryParse(line, out o)) continue;
+                    if (line.Length == 0 || line.Length > MaxLineBytes || !Json.TryParse(line, out o)) continue;
                     var d = Json.Obj(o);
                     DateTime t;
                     Exchange.TryIso(Json.Str(d, "time_utc"), out t);
@@ -350,7 +448,56 @@ namespace NyangTalk.Adapters.GameExchange
             var d = new Dictionary<string, object>(permit, StringComparer.Ordinal);
             d["schema"] = Exchange.Schema;
             d["written_utc"] = Exchange.Iso(nowUtc);
+            if (BackgroundWrites) { lock (_writeGate) _pendingPermit = d; return; }
             AtomicFile.WriteAllText(Path.Combine(_dir, Exchange.PermitFile), Json.Write(d));
+        }
+
+        public volatile bool BackgroundWrites;
+        public Func<DateTime> UtcNow = () => DateTime.UtcNow;
+        private readonly object _writeGate = new object();
+        private readonly Queue<Dictionary<string, object>> _sendQueue = new Queue<Dictionary<string, object>>();
+        private readonly List<SendResultRow> _writeResults = new List<SendResultRow>();
+        private Dictionary<string, object> _pendingPermit;
+        public string LastPermitError { get; private set; }
+        public void DrainWrites(CancellationToken cancel)
+        {
+            DrainLobbyWrites(cancel);
+            Dictionary<string, object> permit;
+            lock (_writeGate) { permit = _pendingPermit; _pendingPermit = null; }
+            if (permit != null)
+            {
+                cancel.ThrowIfCancellationRequested();
+                try { AtomicFile.WriteAllText(Path.Combine(_dir, Exchange.PermitFile), Json.Write(permit)); LastPermitError = null; }
+                catch (Exception ex)
+                {
+                    if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                    LastPermitError = ex.GetType().Name;
+                    lock (_writeGate) { if (_pendingPermit == null) _pendingPermit = permit; }
+                }
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                cancel.ThrowIfCancellationRequested();
+                Dictionary<string, object> request;
+                lock (_writeGate) { if (_sendQueue.Count == 0) break; request = _sendQueue.Dequeue(); }
+                var id = Json.Str(request, "request_id");
+                try
+                {
+                    var st = ReadStatus(); DateTime expires;
+                    string reason = st == null || st.GameSession != Json.Str(request, "game_session") ? "WrongGame"
+                        : st.Lobby == null || st.Lobby.LobbyId != Json.Str(request, "lobby_id") ? "WrongLobby"
+                        : !Exchange.TryIso(Json.Str(request, "expires_utc"), out expires) || UtcNow() > expires ? "Expired" : null;
+                    if (reason != null) { lock (_writeGate) _writeResults.Add(new SendResultRow { RequestId = id, Kind = SendResultKind.Rejected, Reason = reason }); continue; }
+                    cancel.ThrowIfCancellationRequested();
+                    AtomicFile.WriteAllText(Path.Combine(_dir, Exchange.OutboxDir, id + ".json"), Json.Write(request));
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex)
+                {
+                    if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                    lock (_writeGate) _writeResults.Add(new SendResultRow { RequestId = id, Kind = SendResultKind.Timeout, Reason = "write-failed" });
+                }
+            }
         }
     }
 }

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using NyangTalk.Adapters.Storage;
 using NyangTalk.Application;
 using NyangTalk.Domain.Update;
@@ -22,18 +23,25 @@ namespace NyangTalk.Adapters.Update
     }
 
     public interface IHttp { HttpResult Get(Uri url, long maxBytes, string userAgent); }
+    public interface ICancellableHttp : IHttp { HttpResult Get(Uri url, long maxBytes, string userAgent, CancellationToken cancel, Action<long, long> progress); }
 
     /// <summary>HTTPS GET without automatic redirects, cookies or credentials (20-SPEC 4장 2번).</summary>
-    public sealed class RealHttp : IHttp
+    public sealed class RealHttp : ICancellableHttp
     {
         public HttpResult Get(Uri url, long maxBytes, string userAgent)
+        { return Get(url, maxBytes, userAgent, CancellationToken.None, null); }
+        public HttpResult Get(Uri url, long maxBytes, string userAgent, CancellationToken cancel, Action<long, long> progress)
         {
+            cancel.ThrowIfCancellationRequested();
             var req = (HttpWebRequest)WebRequest.Create(url);
             req.AllowAutoRedirect = false;
             req.UseDefaultCredentials = false;
             req.CookieContainer = null;
             req.UserAgent = userAgent;
             req.Timeout = 30000;
+            req.ReadWriteTimeout = 30000;
+            using (cancel.Register(() => req.Abort()))
+            {
             HttpWebResponse resp;
             try { resp = (HttpWebResponse)req.GetResponse(); }
             catch (WebException ex) { resp = ex.Response as HttpWebResponse; if (resp == null) throw; }
@@ -51,16 +59,20 @@ namespace NyangTalk.Adapters.Update
                     while ((n = s.Read(buf, 0, buf.Length)) > 0)
                     {
                         ms.Write(buf, 0, n);
+                        cancel.ThrowIfCancellationRequested();
+                        if (progress != null) progress(ms.Length, resp.ContentLength > 0 ? resp.ContentLength : 0);
                         if (ms.Length > maxBytes) { r.TooLarge = true; return r; }
                     }
                     r.Body = ms.ToArray();
                 }
                 return r;
             }
+            }
         }
     }
 
-    public enum UpdateStatus { NotConfigured, CheckFailed, BadSignature, BadInfo, NoUpdate, UpdateAvailable, ManualOnly, Downloaded, BadDownload, RedirectRefused, TooLarge, Refused, StateNotSaved }
+    public enum UpdateStatus { NotConfigured, CheckFailed, BadSignature, BadInfo, NoUpdate, UpdateAvailable, ManualOnly, Downloaded, BadDownload, RedirectRefused, TooLarge, Refused, StateNotSaved, MetadataExpired, ClockInvalid, StageFailed, Cancelled }
+    public enum UpdatePhase { Check, Signature, Policy, Download, AssetVerification, Staging, Ready }
 
     public sealed class UpdateCheck
     {
@@ -69,6 +81,7 @@ namespace NyangTalk.Adapters.Update
         public UpdateDecision Decision;
         public string Detail;
         public bool Revoked;
+        public UpdatePhase Phase;
     }
 
     /// <summary>ECDSA P-256 / SHA-256 signatures; signature bytes are r‖s (64 bytes) in Base64 (docs/decisions.md D7).</summary>
@@ -122,6 +135,15 @@ namespace NyangTalk.Adapters.Update
             if (min != null) { if (!SemVersion.TryParse(min, out v)) throw new FormatException("min_from_version"); info.MinFromVersion = v; }
             DateTime pub;
             if (Exchange.TryIso(Json.Str(d, "published_utc"), out pub)) info.PublishedUtc = pub;
+            info.MetadataVersion = (int)Json.Long(d, "metadata_version", 1);
+            if (info.MetadataVersion < 1 || info.MetadataVersion > 2) throw new FormatException("metadata version");
+            if (info.MetadataVersion >= 2)
+            {
+                DateTime expiry;
+                if (info.PublishedUtc == DateTime.MinValue || !Exchange.TryIso(Json.Str(d, "expires_utc"), out expiry)
+                    || expiry <= info.PublishedUtc || expiry - info.PublishedUtc > TimeSpan.FromDays(90)) throw new FormatException("metadata expiry");
+                info.ExpiresUtc = expiry;
+            }
             var gc = Json.Obj(d.ContainsKey("game_component") ? d["game_component"] : null);
             if (gc != null) { info.GameComponentVersion = Json.Str(gc, "version"); info.GameComponentAccepts = Json.Str(gc, "accepts"); }
             var a = Json.Obj(d.ContainsKey("asset") ? d["asset"] : null);
@@ -154,6 +176,19 @@ namespace NyangTalk.Adapters.Update
         public string[] AllowedHosts = { "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com" };
         public DateTime? LastFailureUtc;
         private bool _stateSaved = true;
+        public Action<string> Report;
+        public Func<DateTime> UtcNow = () => DateTime.UtcNow;
+        private UpdatePhase _phase;
+        public CancellationToken Cancellation;
+        public Action<UpdatePhase> PhaseChanged;
+        public Action<long, long> DownloadProgress;
+        private void SetPhase(UpdatePhase phase) { _phase = phase; var changed = PhaseChanged; if (changed != null) changed(phase); }
+        private UpdateCheck Trace(UpdateCheck result, Stopwatch timer)
+        {
+            result.Phase = _phase;
+            if (Report != null) Report("update phase=" + _phase + " status=" + result.Status + " elapsed-ms=" + timer.ElapsedMilliseconds + " detail=" + (result.Detail ?? "none"));
+            return result;
+        }
 
         public UpdateService(IHttp http, IDocumentStore docs, SemVersion current, IEnumerable<byte[]> publicKeys, string stageRoot)
         {
@@ -166,16 +201,23 @@ namespace NyangTalk.Adapters.Update
         {
             string broken;
             var d = _docs.Load(StateDoc, out broken);
+            _stateReadable = d != null || (broken == null && !_docs.Exists(StateDoc) && !_docs.HasBrokenCopy(StateDoc));
             return d == null ? new Dictionary<string, object>() : new Dictionary<string, object>(d);
         }
 
         public long HighestSequence { get { return Json.Long(State(), "highest_sequence", 0); } }
+        private bool _stateReadable = true;
         public SemVersion BlockedVersion
         {
             get { SemVersion v; return SemVersion.TryParse(Json.Str(State(), "blocked_version"), out v) ? v : null; }
         }
 
-        public void Block(SemVersion v) { var s = State(); s["blocked_version"] = v.ToString(); _docs.Save(StateDoc, s); }
+        public bool Block(SemVersion v)
+        {
+            var s = State();
+            if (!_stateReadable) return false;
+            s["blocked_version"] = v.ToString(); return _docs.Save(StateDoc, s);
+        }
 
         /// <summary>Follows redirects only over HTTPS to allowed hosts, at most 5 hops.</summary>
         public HttpResult Fetch(Uri url, long max, out UpdateStatus failure)
@@ -184,7 +226,11 @@ namespace NyangTalk.Adapters.Update
             if (url.Scheme != "https") { failure = UpdateStatus.RedirectRefused; return null; }
             for (int hop = 0; ; hop++)
             {
-                var r = _http.Get(url, max, UserAgent);
+                Cancellation.ThrowIfCancellationRequested();
+                HttpResult r;
+                try { var cancellable = _http as ICancellableHttp; r = cancellable == null ? _http.Get(url, max, UserAgent) : cancellable.Get(url, max, UserAgent, Cancellation, _phase == UpdatePhase.Download ? DownloadProgress : null); }
+                catch { Cancellation.ThrowIfCancellationRequested(); throw; }
+                Cancellation.ThrowIfCancellationRequested();
                 if (r.TooLarge) { failure = UpdateStatus.TooLarge; return null; }
                 if (r.Status >= 300 && r.Status < 400 && r.Location != null)
                 {
@@ -199,6 +245,13 @@ namespace NyangTalk.Adapters.Update
 
         public UpdateCheck Check(DateTime nowUtc)
         {
+            SetPhase(UpdatePhase.Check); var timer = Stopwatch.StartNew();
+            try { return Trace(CheckCore(nowUtc), timer); }
+            catch (OperationCanceledException) { return Trace(new UpdateCheck { Status = UpdateStatus.Cancelled }, timer); }
+        }
+
+        private UpdateCheck CheckCore(DateTime nowUtc)
+        {
             if (InfoUrl == null || _keys.Count == 0) return new UpdateCheck { Status = UpdateStatus.NotConfigured };
             UpdateStatus fail;
             HttpResult info, sig;
@@ -212,16 +265,29 @@ namespace NyangTalk.Adapters.Update
             catch (WebException ex) { LastFailureUtc = nowUtc; return new UpdateCheck { Status = UpdateStatus.CheckFailed, Detail = ex.Status.ToString() }; }
             catch (IOException ex) { LastFailureUtc = nowUtc; return new UpdateCheck { Status = UpdateStatus.CheckFailed, Detail = ex.Message }; }
             // signature first: the bytes are not interpreted before this passes
+            SetPhase(UpdatePhase.Signature);
             if (!Signatures.Verify(info.Body, Encoding.ASCII.GetString(sig.Body), _keys)) return new UpdateCheck { Status = UpdateStatus.BadSignature };
+            SetPhase(UpdatePhase.Policy);
             ReleaseInfo ri;
             try { ri = ReleaseInfoParser.Parse(info.Body); }
             catch (FormatException ex) { return new UpdateCheck { Status = UpdateStatus.BadInfo, Detail = ex.Message }; }
+            var prior = State();
+            if (!_stateReadable) return new UpdateCheck { Status = UpdateStatus.StateNotSaved, Detail = "trusted update state unreadable" };
+            if (Json.Long(prior, "metadata_version", 1) > ri.MetadataVersion) return new UpdateCheck { Status = UpdateStatus.Refused, Detail = "metadata format rollback" };
+            if (ri.MetadataVersion >= 2)
+            {
+                if (ri.PublishedUtc > nowUtc.AddHours(24)) return new UpdateCheck { Status = UpdateStatus.ClockInvalid, Detail = "published in future" };
+                if (ri.ExpiresUtc <= nowUtc) return new UpdateCheck { Status = UpdateStatus.MetadataExpired, Detail = "signed metadata expired" };
+            }
+            string digest; using (var hash = SHA256.Create()) digest = BitConverter.ToString(hash.ComputeHash(info.Body)).Replace("-", "");
+            if (ri.Sequence == HighestSequence && Json.Str(prior, "metadata_sha256") != null && Json.Str(prior, "metadata_sha256") != digest)
+                return new UpdateCheck { Status = UpdateStatus.Refused, Detail = "same sequence has different metadata" };
             var decision = UpdatePolicy.Decide(ri, _current, Channel, HighestSequence, BlockedVersion);
             var result = new UpdateCheck { Info = ri, Decision = decision, Revoked = UpdatePolicy.IsRevoked(ri, _current) };
             _stateSaved = true;
-            if (decision != UpdateDecision.SequenceRollback && decision != UpdateDecision.WrongProduct && decision != UpdateDecision.WrongChannel && ri.Sequence > HighestSequence)
+            if (decision != UpdateDecision.SequenceRollback && decision != UpdateDecision.WrongProduct && decision != UpdateDecision.WrongChannel && ri.Sequence >= HighestSequence)
             {
-                var s = State(); s["highest_sequence"] = ri.Sequence; _stateSaved = _docs.Save(StateDoc, s);
+                var s = State(); s["highest_sequence"] = ri.Sequence; s["metadata_sha256"] = digest; s["metadata_version"] = (long)ri.MetadataVersion; _stateSaved = _docs.Save(StateDoc, s);
             }
             switch (decision)
             {
@@ -238,7 +304,27 @@ namespace NyangTalk.Adapters.Update
         /// <summary>Downloads to a temp folder, verifies size, hash, PE format and product/version, then stages it.</summary>
         public UpdateCheck Download(UpdateCheck check)
         {
+            SetPhase(UpdatePhase.Download); var timer = Stopwatch.StartNew();
+            UpdateCheck result;
+            try { result = DownloadCore(check); }
+            catch (OperationCanceledException) { result = new UpdateCheck { Status = UpdateStatus.Cancelled, Info = check == null ? null : check.Info }; }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is UnauthorizedAccessException || ex is WebException)) throw;
+                result = new UpdateCheck { Status = _phase == UpdatePhase.Staging ? UpdateStatus.StageFailed : UpdateStatus.CheckFailed, Info = check == null ? null : check.Info, Detail = ex.GetType().Name };
+            }
+            return Trace(result, timer);
+        }
+
+        private UpdateCheck DownloadCore(UpdateCheck check)
+        {
+            if (check == null || check.Status != UpdateStatus.UpdateAvailable || check.Info == null) return new UpdateCheck { Status = UpdateStatus.Refused, Detail = "no verified update" };
             var info = check.Info;
+            var state = State();
+            if (!_stateReadable) return new UpdateCheck { Status = UpdateStatus.StateNotSaved, Info = info, Detail = "trusted update state unreadable" };
+            if (info.Sequence < Json.Long(state, "highest_sequence", 0) || info.MetadataVersion < Json.Long(state, "metadata_version", 1))
+                return new UpdateCheck { Status = UpdateStatus.Refused, Info = info, Detail = "stale update check" };
+            if (info.ExpiresUtc != null && info.ExpiresUtc <= UtcNow()) return new UpdateCheck { Status = UpdateStatus.MetadataExpired, Info = info };
             UpdateStatus fail;
             if (info.Asset.Size > UpdatePolicy.MaxAssetBytes) return new UpdateCheck { Status = UpdateStatus.TooLarge, Info = info };
             HttpResult r;
@@ -249,13 +335,28 @@ namespace NyangTalk.Adapters.Update
             var tmpDir = Path.Combine(_stageRoot, "download-" + Guid.NewGuid().ToString("N").Substring(0, 8));
             Directory.CreateDirectory(tmpDir);
             var tmp = Path.Combine(tmpDir, "NyangTalk.exe");
-            File.WriteAllBytes(tmp, r.Body);
-            string why = VerifyAsset(tmp, r.Body, info);
-            if (why != null) { Directory.Delete(tmpDir, true); return new UpdateCheck { Status = UpdateStatus.BadDownload, Info = info, Detail = why }; }
-            var versions = new VersionStore(_stageRoot);
-            versions.Stage(info.Version.ToString(), tmp, info.GamePayloadChanged);
-            Directory.Delete(tmpDir, true);
-            return new UpdateCheck { Status = UpdateStatus.Downloaded, Info = info };
+            try
+            {
+                SetPhase(UpdatePhase.AssetVerification);
+                AtomicFile.WriteAllBytes(tmp, r.Body);
+                string why = VerifyAsset(tmp, r.Body, info);
+                if (why != null) return new UpdateCheck { Status = UpdateStatus.BadDownload, Info = info, Detail = why };
+                SetPhase(UpdatePhase.Staging);
+                var versions = new VersionStore(_stageRoot);
+                Cancellation.ThrowIfCancellationRequested();
+                versions.Stage(info.Version.ToString(), tmp, info.GamePayloadChanged);
+                SetPhase(UpdatePhase.Ready);
+                return new UpdateCheck { Status = UpdateStatus.Downloaded, Info = info };
+            }
+            finally
+            {
+                try { if (File.Exists(tmp)) File.Delete(tmp); if (Directory.Exists(tmpDir) && !Directory.EnumerateFileSystemEntries(tmpDir).Any()) Directory.Delete(tmpDir); }
+                catch (Exception ex)
+                {
+                    if (!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                    if (Report != null) Report("update temporary cleanup: " + ex.GetType().Name + ": " + ex.Message);
+                }
+            }
         }
 
         public static string VerifyAsset(string path, byte[] body, ReleaseInfo info)
@@ -302,8 +403,9 @@ namespace NyangTalk.Adapters.Update
 
         public void Stage(string version, string file, bool gamePayloadChanged)
         {
+            SemVersion parsed; if (!SemVersion.TryParse(version, out parsed)) throw new ArgumentException("invalid staged version");
             Directory.CreateDirectory(Path.GetDirectoryName(ExeFor(version)));
-            File.Copy(file, ExeFor(version), true);
+            AtomicFile.WriteAllBytes(ExeFor(version), File.ReadAllBytes(file));
             var d = Load();
             d["staged"] = version;
             d["staged_game_payload_changed"] = gamePayloadChanged;

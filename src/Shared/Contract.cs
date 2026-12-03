@@ -27,6 +27,7 @@ namespace NyangTalk.Shared
         public int Version;
         public List<string> VerifiedFingerprints = new List<string>();
         public List<ContractEntry> Entries = new List<ContractEntry>();
+        public readonly List<AutomationProfile> AutomationProfiles = new List<AutomationProfile>();
 
         public ContractEntry Get(string id) { return Entries.FirstOrDefault(e => e.Id == id); }
 
@@ -36,6 +37,14 @@ namespace NyangTalk.Shared
             var c = new ContractFile { Version = (int)Json.Long(d, "contract_version", 0) };
             var vf = Json.List(d, "verified_fingerprints");
             if (vf != null) foreach (var f in vf) if (f is string) c.VerifiedFingerprints.Add((string)f);
+            foreach (var item in Json.List(d, "automation_profiles") ?? new List<object>())
+            {
+                var p = Json.Obj(item); if (p == null) continue;
+                var profile = new AutomationProfile { Id = Json.Str(p, "id") };
+                var files = Json.Obj(p.ContainsKey("files") ? p["files"] : null);
+                if (files != null) foreach (var file in files) if (file.Value is string) profile.Files.Add(file.Key, (string)file.Value);
+                c.AutomationProfiles.Add(profile);
+            }
             foreach (var o in Json.List(d, "entries") ?? new List<object>())
             {
                 var e = Json.Obj(o);
@@ -64,6 +73,6 @@ namespace NyangTalk.Shared
             return r;
         }
 
-        public static readonly string[] Areas = { "ChatReceive", "ChatSend", "LobbyInfo", "Participants", "Appearance", "Chest" };
+        public static readonly string[] Areas = { "ChatReceive", "ChatSend", "LobbyInfo", "Participants", "Appearance", "Chest", "LobbyControl" };
     }
 }

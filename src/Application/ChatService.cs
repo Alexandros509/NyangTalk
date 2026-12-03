@@ -15,7 +15,7 @@ namespace NyangTalk.Application
     /// Use cases around the current room: receive messages, track people, send, open saved rooms.
     /// Driven by <see cref="Poll"/> on a timer (0.75–1 s, 90-SPEC 6장).
     /// </summary>
-    public sealed class ChatService
+    public sealed partial class ChatService
     {
         private readonly IGameExchange _exchange;
         private readonly IHistoryStore _history;
@@ -189,8 +189,8 @@ namespace NyangTalk.Application
         public void Poll()
         {
             var now = _clock.UtcNow;
-            var st = _exchange.ReadStatus();
-            LastPollReadStatus = st != null;
+            var st = _prepared == null ? _exchange.ReadStatus() : _prepared.Status;
+            LastPollReadStatus = _prepared == null ? st != null : _prepared.ReadStatus;
             if (st != null) Status = st;
             var verdict = Status == null ? ExchangeVerdict.Ok : ExchangeCompatibility.Check(Status.Schema, Status.ProducerVersion);
             var link = LinkHealth.Evaluate(Installed, Status == null ? (DateTime?)null : Status.WrittenUtc, verdict, now);
@@ -205,28 +205,52 @@ namespace NyangTalk.Application
             }
 
             var lobbyId = Status.Lobby == null ? null : Status.Lobby.LobbyId;
-            if (lobbyId != CurrentLobbyId)
+            var receiveScope = (Status.GameSession ?? "") + "|" + lobbyId;
+            if (_receiveScope != receiveScope) { _receiveScope = receiveScope; _lastRoomSequence = 0; }
+            bool deferView = false;
+            if (lobbyId != CurrentLobbyId || _reloadHistoryNext)
             {
                 if (ArchivedLobbyId == null)
                 {
-                    try { LoadRoom(lobbyId); }
+                    try
+                    {
+                        if (_prepared == null) LoadRoom(lobbyId);
+                        else if (_prepared.HistoryError != null) throw new IOException(_prepared.HistoryError);
+                        else if (lobbyId == null || _prepared.HistoryLobby == lobbyId)
+                        {
+                            _messages.Clear(); _ids.Clear(); Window.Collapse();
+                            if (_prepared.History != null) _messages.AddRange(_prepared.History);
+                            foreach (var m in _messages) _ids.Add(m.Id);
+                            _countedAvailable = _messages.Count(HistoryWindow.Counts);
+                        }
+                        else { _messages.Clear(); _ids.Clear(); _countedAvailable = 0; deferView = true; }
+                    }
                     catch (IOException) { _bus.Publish(new NoticeRaised { Key = "history-read", Text = "history.readFailed" }); TickTimers(now); return; }
                     catch (UnauthorizedAccessException) { _bus.Publish(new NoticeRaised { Key = "history-read", Text = "history.readFailed" }); TickTimers(now); return; }
                 }
                 CurrentLobbyId = lobbyId;   // only after the room loaded, so a failed load is retried next poll
+                _reloadHistoryNext = deferView;
                 _firstPollForLobby = true;
                 _bus.Publish(new LobbyChanged { LobbyId = lobbyId });
             }
 
             if (lobbyId != null)
             {
-                var fresh = _exchange.ReadNewMessages(lobbyId).Where(m => m.Id != null && !_ids.Contains(m.Id)).ToList();
+                var fresh = (_prepared == null ? _exchange.ReadNewMessages(lobbyId) : _prepared.Messages).Where(m => m.Id != null && !_ids.Contains(m.Id)).ToList();
                 bool initial = _firstPollForLobby;
                 _firstPollForLobby = false;
-                bool stored = true;
+                bool stored = _prepared == null || _prepared.Stored;
                 if (fresh.Count > 0)
                 {
-                    try { _history.Append(lobbyId, Status.Lobby.Name, fresh); }
+                    try
+                    {
+                        if (_prepared == null)
+                        {
+                            var receipts = _history as IReceiptHistory;
+                            if (receipts != null) fresh = receipts.AppendNew(lobbyId, Status.Lobby.Name, fresh);
+                            else _history.Append(lobbyId, Status.Lobby.Name, fresh);
+                        }
+                    }
                     catch (IOException) { stored = false; }
                     catch (UnauthorizedAccessException) { stored = false; }
                     if (!stored)
@@ -234,17 +258,24 @@ namespace NyangTalk.Application
                         // not consumed: the same lines are read again next poll, nothing is lost
                         _bus.Publish(new NoticeRaised { Key = "history-write", Text = "history.writeFailed" });
                         fresh.Clear();
+                        _reloadHistoryNext = true;
                         _firstPollForLobby = initial;
                     }
                 }
-                if (stored) _exchange.CommitRead(lobbyId);
+                if (stored && _prepared == null)
+                {
+                    try { _exchange.CommitRead(lobbyId); }
+                    catch (IOException) { _bus.Publish(new NoticeRaised { Key = "checkpoint-write", Text = "history.checkpointFailed" }); }
+                    catch (UnauthorizedAccessException) { _bus.Publish(new NoticeRaised { Key = "checkpoint-write", Text = "history.checkpointFailed" }); }
+                }
                 if (fresh.Count > 0)
                 {
                     foreach (var m in fresh)
                     {
                         _ids.Add(m.Id);
                         ReceivedCount++;
-                        if (ArchivedLobbyId == null)
+                        if (m.GameSession == Status.GameSession) _lastRoomSequence = Math.Max(_lastRoomSequence, m.EventSequence);
+                        if (ArchivedLobbyId == null && !deferView)
                         {
                             _messages.Add(m);
                             if (HistoryWindow.Counts(m)) _countedAvailable++;
@@ -256,7 +287,7 @@ namespace NyangTalk.Application
                     TrimToWindow();
                 }
 
-                var parts = _exchange.ReadParticipants();
+                var parts = _prepared == null ? _exchange.ReadParticipants() : _prepared.Participants;
                 if (parts != null && parts.LobbyId == lobbyId)
                 {
                     Participants = parts;
@@ -273,19 +304,23 @@ namespace NyangTalk.Application
                     var resolved = ResolveCurrentPeople();
                     if (resolved.Count > 0) { LastParticipantsUtc = now; _lastPeople = resolved; }
                 }
-                foreach (var r in _exchange.ReadResults())
+                foreach (var r in _prepared == null ? _exchange.ReadResults() : _prepared.Results)
                 {
                     Outbox.ApplyResult(r.RequestId, r.Kind, r.Reason);
                     _bus.Publish(new OutboxChanged());
                 }
             }
-            Receive.Observe(now, Link == LinkState.Connected && lobbyId != null, (Status.GameSession ?? "") + "|" + lobbyId, Status.ChatEvents, ReceivedCount);
+            long? events = Status.RoomEvents == null ? Status.ChatEvents : (long?)Math.Max(Status.RoomEvents.Value, _lastRoomSequence);
+            Receive.Observe(now, Link == LinkState.Connected && lobbyId != null, receiveScope, events, ReceivedCount, Status.RoomEvents == null ? ReceiveWatch.MinMissing : 1);
+            if (_prepared != null) foreach (var notice in _prepared.Notices) _bus.Publish(new NoticeRaised { Key = notice, Text = notice });
             TickTimers(now);
         }
 
         /// <summary>Chat lines read from the game component since the app started (95-SPEC 2.4).</summary>
         public long ReceivedCount { get; private set; }
         public readonly ReceiveWatch Receive = new ReceiveWatch();
+        private string _receiveScope;
+        private long _lastRoomSequence;
 
         /// <summary>"다시 연결": starts the health judgement over and reads the game component's files again now.</summary>
         public void Reconnect() { Receive.Reset(); Poll(); }
@@ -337,6 +372,7 @@ namespace NyangTalk.Application
                 if (++counted > keep) { cut = i + 1; break; }
             }
             if (cut > 0) { _messages.RemoveRange(0, cut); _countedAvailable = keep; }
+            if (_ids.Count > _messages.Count + 1024) { _ids.Clear(); foreach (var m in _messages) _ids.Add(m.Id); }
         }
 
         public bool CanShowMore { get { return Window.CanExpand(_countedAvailable); } }
@@ -404,9 +440,12 @@ namespace NyangTalk.Application
         }
 
         public int CharLimit { get { return Status != null && Status.CharLimit > 0 ? Status.CharLimit : 0; } }
+        public bool RoomChangePending;
 
         public SendBlock CheckSend(string text)
         {
+            if (RoomChangePending) return SendBlock.Working;
+            if (!IsArchivedView && Status != null && Status.NeedsSendUpdate) return SendBlock.ComponentUpdate;
             bool connected = Link == LinkState.Connected && CurrentLobbyId != null;
             bool canSend = Status != null && Status.CanSend && !Areas.SendLocked;
             return Outbox.Check(text, CharLimit, connected, canSend, IsArchivedView, _clock.UtcNow);
@@ -420,7 +459,12 @@ namespace NyangTalk.Application
             var id = Guid.NewGuid().ToString("N");
             var now = _clock.UtcNow;
             Outbox.Submit(id, text, now, CurrentLobbyId, Status == null ? null : Status.GameSession);
-            try { _exchange.WriteSendRequest(id, CurrentLobbyId, text, now); }
+            try
+            {
+                var contextual = _exchange as IContextualGameExchange;
+                if (contextual != null) contextual.WriteSendRequest(id, CurrentLobbyId, text, now, Status == null ? null : Status.GameSession);
+                else _exchange.WriteSendRequest(id, CurrentLobbyId, text, now);
+            }
             catch (Exception ex) { Outbox.MarkFailed(id, ex.GetType().Name + ": " + ex.Message); } // any failure keeps the text with "다시 보내기"
             _bus.Publish(new OutboxChanged());
             return SendBlock.None;
@@ -430,6 +474,7 @@ namespace NyangTalk.Application
         {
             var o = Outbox.Find(requestId);
             if (o == null) return SendBlock.Empty;
+            if (string.IsNullOrEmpty(o.LobbyId) || o.LobbyId != CurrentLobbyId) return SendBlock.WrongLobby;
             var block = CheckSend(o.Text);
             if (block != SendBlock.None && block != SendBlock.Duplicate) return block;
             var text = Outbox.TakeForRetry(requestId);
@@ -459,7 +504,11 @@ namespace NyangTalk.Application
         /// </summary>
         public List<RoomSummary> ListArchivedRooms()
         {
-            var raw = _history.ListRooms().Where(r => r.LobbyId != CurrentLobbyId).ToList();
+            var all = UsePreparedRoomCache && _roomCache != null ? _roomCache : _history.ListRooms();
+            _roomCache = all;
+            var raw = all.Where(r => r.LobbyId != CurrentLobbyId).ToList();
+            foreach (var pending in Outbox.Pending.Where(p => p.LobbyId != null && p.LobbyId != CurrentLobbyId).GroupBy(p => p.LobbyId))
+                if (!raw.Any(r => r.LobbyId == pending.Key)) raw.Add(new RoomSummary { LobbyId = pending.Key, LastUtc = pending.Max(p => p.CreatedUtc) });
             var byId = raw.ToDictionary(r => r.LobbyId, r => r, StringComparer.Ordinal);
             var used = new HashSet<string>(StringComparer.Ordinal);
             var result = new List<RoomSummary>();

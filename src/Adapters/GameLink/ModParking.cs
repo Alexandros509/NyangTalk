@@ -57,6 +57,8 @@ namespace NyangTalk.Adapters.GameLink
         private readonly string _parkRoot;
         public Func<bool> GameRunning = () => false;
         public Func<DateTime> Now = () => DateTime.UtcNow;
+        /// <summary>Fault-injection boundary used by restore conflict tests; normally null.</summary>
+        public Action<string> RestoreBeforePublish;
         /// <summary>Paths (relative to the game folder) that NyangTalk installed: never moved. Null when the install record cannot be read (then nothing moves).</summary>
         public Func<IEnumerable<string>> Owned = () => Enumerable.Empty<string>();
         public const string OwnPluginDir = @"BepInEx\plugins\NyangTalk";
@@ -87,6 +89,7 @@ namespace NyangTalk.Adapters.GameLink
         /// <summary>Files (relative paths) that "옮기기" would move.</summary>
         public List<string> Foreign(string gameDir)
         {
+            PathBoundary.Check(gameDir, gameDir);
             var ownedList = Owned();
             if (ownedList == null) throw new InvalidDataException("install record unreadable");
             var owned = new HashSet<string>(ownedList, StringComparer.OrdinalIgnoreCase);
@@ -102,6 +105,7 @@ namespace NyangTalk.Adapters.GameLink
                     if (!owned.Contains(name)) list.Add(name);
                 }
             var bep = Path.Combine(gameDir, "BepInEx");
+            PathBoundary.Check(gameDir, bep);
             if (Directory.Exists(bep))
                 foreach (var f in FilesNoLinks(bep).OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
                 {
@@ -116,7 +120,8 @@ namespace NyangTalk.Adapters.GameLink
         /// <summary>Files under a folder without following folder links (junctions, symbolic links) out of the game folder.</summary>
         private static IEnumerable<string> FilesNoLinks(string dir)
         {
-            foreach (var f in Directory.GetFiles(dir)) yield return f;
+            PathBoundary.Check(dir, dir);
+            foreach (var f in Directory.GetFiles(dir)) { PathBoundary.Check(dir, f); yield return f; }
             foreach (var d in Directory.GetDirectories(dir))
             {
                 if ((File.GetAttributes(d) & FileAttributes.ReparsePoint) != 0) continue;
@@ -236,6 +241,23 @@ namespace NyangTalk.Adapters.GameLink
         /// <summary>Moves the earlier BepInEx setup out of the game folder (see the class summary).</summary>
         public ParkResult ParkAll(string gameDir)
         {
+            try
+            {
+                using (var lease = new PathBoundary.Lease())
+                {
+                    lease.Protect(gameDir, gameDir); lease.Protect(_parkRoot, _parkRoot);
+                    return ParkCore(gameDir, lease);
+                }
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)) throw;
+                return new ParkResult { Outcome = ParkOutcome.Failed, Why = ex.Message };
+            }
+        }
+
+        private ParkResult ParkCore(string gameDir, PathBoundary.Lease lease)
+        {
             var res = new ParkResult();
             if (GameRunning()) { res.Outcome = ParkOutcome.GameRunning; return res; }
             Sets();
@@ -269,10 +291,13 @@ namespace NyangTalk.Adapters.GameLink
                 try
                 {
                     if (GameRunning()) { res.Outcome = ParkOutcome.Failed; res.Why = "the game started"; break; }
+                    lease.Protect(gameDir, Path.GetDirectoryName(src));
+                    PathBoundary.Check(gameDir, src); PathBoundary.Check(_parkRoot, dst);
                     var info = new FileInfo(src);
                     long len = info.Length; var written = info.LastWriteTimeUtc;
                     var sha = Sha256(src);
                     Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                    lease.Protect(_parkRoot, Path.GetDirectoryName(dst));
                     File.Copy(src, dst, false);
                     copied = true;
                     if (Sha256(dst) != sha) throw new IOException("copy differs: " + rel);
@@ -281,7 +306,7 @@ namespace NyangTalk.Adapters.GameLink
                     // record first, then delete: a crash in between leaves the original in place and the copy recorded
                     set.Files.Add(new ParkedFile { Rel = rel, Sha256 = sha, Size = len });
                     if (!Save(sets, new List<ParkedMod>())) { set.Files.RemoveAt(set.Files.Count - 1); throw new IOException("record not saved"); }
-                    File.Delete(src);
+                    PathBoundary.Check(gameDir, src); File.Delete(src);
                     res.Moved.Add(rel);
                 }
                 catch (Exception ex)
@@ -291,6 +316,7 @@ namespace NyangTalk.Adapters.GameLink
                     break;
                 }
             }
+            lease.ReleaseBelow(gameDir);
             CleanEmptyDirs(Path.Combine(gameDir, "BepInEx"), res);
             if (!Save(sets, new List<ParkedMod>())) { res.Outcome = ParkOutcome.Failed; res.Why = (res.Why == null ? "" : res.Why + "; ") + "record not saved"; }
             if (res.Outcome != ParkOutcome.Failed) res.Outcome = ParkOutcome.Done;
@@ -326,6 +352,23 @@ namespace NyangTalk.Adapters.GameLink
         /// </summary>
         public ParkResult RestoreAll(string gameDir)
         {
+            try
+            {
+                using (var lease = new PathBoundary.Lease())
+                {
+                    lease.Protect(gameDir, gameDir); lease.Protect(_parkRoot, _parkRoot);
+                    return RestoreCore(gameDir, lease);
+                }
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)) throw;
+                return new ParkResult { Outcome = ParkOutcome.Failed, Why = ex.Message };
+            }
+        }
+
+        private ParkResult RestoreCore(string gameDir, PathBoundary.Lease lease)
+        {
             var res = new ParkResult();
             if (GameRunning()) { res.Outcome = ParkOutcome.GameRunning; return res; }
             var sets = Sets();
@@ -342,25 +385,21 @@ namespace NyangTalk.Adapters.GameLink
                     try
                     {
                         if (!Inside(gameDir, f.Rel) || !Inside(set.Folder, f.Rel)) { res.Skipped.Add(f.Rel + " (bad path in the record)"); left.Add(f); continue; }
+                        PathBoundary.Check(_parkRoot, parked); PathBoundary.Check(gameDir, orig);
+                        lease.Protect(_parkRoot, Path.GetDirectoryName(parked));
                         if (!File.Exists(parked)) { res.Skipped.Add(f.Rel + " (parked copy missing: " + set.Folder + ")"); left.Add(f); continue; }
                         if (Sha256(parked) != f.Sha256) { res.Skipped.Add(f.Rel + " (parked copy changed)"); left.Add(f); continue; }
                         if (File.Exists(orig)) { res.Skipped.Add(f.Rel + " (place taken)"); left.Add(f); continue; }
                         Directory.CreateDirectory(Path.GetDirectoryName(orig));
-                        bool copied = false;
-                        try
-                        {
-                            File.Copy(parked, orig, false);
-                            copied = true;
-                            if (Sha256(orig) != f.Sha256) throw new IOException("copy differs");
-                        }
-                        catch (Exception) { if (copied || File.Exists(orig)) { try { if (Sha256(orig) != f.Sha256 || !copied) File.Delete(orig); } catch (Exception) { } } throw; }
-                        File.Delete(parked);
+                        lease.Protect(gameDir, Path.GetDirectoryName(orig));
+                        RestoreCopy(gameDir, parked, orig, f.Sha256);
+                        PathBoundary.Check(_parkRoot, parked); File.Delete(parked);
                         res.Moved.Add(f.Rel);
                     }
                     catch (Exception ex) { res.Why = f.Rel + ": " + ex.Message; if (!res.Moved.Contains(f.Rel)) left.Add(f); }
                 }
                 set.Files.Clear(); set.Files.AddRange(left);
-                if (left.Count == 0) { try { if (Directory.Exists(set.Folder)) { RemoveEmptyDirs(set.Folder); } } catch (Exception) { } }
+                if (left.Count == 0) { lease.ReleaseBelow(_parkRoot); try { if (Directory.Exists(set.Folder)) { RemoveEmptyDirs(set.Folder); } } catch (Exception ex) { res.Why = "archive cleanup: " + ex.Message; } }
             }
             res.Outcome = ParkOutcome.Done;
             if (!Save(sets, OldMoves())) res.Why = (res.Why == null ? "" : res.Why + "; ") + "record not saved";
@@ -370,6 +409,24 @@ namespace NyangTalk.Adapters.GameLink
         }
 
         /// <summary>Undoes the first version's moves (BepInEx\NyangTalk-parked → original place).</summary>
+        private void RestoreCopy(string gameDir, string parked, string original, string expected)
+        {
+            var temporary = original + ".nyangtalk-restore-" + Guid.NewGuid().ToString("N");
+            try
+            {
+                PathBoundary.Check(gameDir, temporary);
+                using (var input = new FileStream(parked, FileMode.Open, FileAccess.Read, FileShare.Read))
+                using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                { input.CopyTo(output); output.Flush(true); }
+                if (Sha256(temporary) != expected) throw new IOException("restored copy differs");
+                var before = RestoreBeforePublish; if (before != null) before(original);
+                PathBoundary.Check(gameDir, original);
+                // A file created after the first existence check must never be replaced or removed.
+                File.Move(temporary, original);
+            }
+            finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        }
+
         private bool RestoreOld(string gameDir, ParkResult res)
         {
             var left = new List<ParkedMod>();
@@ -379,6 +436,7 @@ namespace NyangTalk.Adapters.GameLink
                 var dst = Path.Combine(gameDir, m.From);
                 try
                 {
+                    PathBoundary.Check(gameDir, src); PathBoundary.Check(gameDir, dst);
                     if (!File.Exists(src) && !Directory.Exists(src)) { res.Skipped.Add(m.From + " (gone from " + m.To + ")"); continue; }
                     if (File.Exists(dst) || Directory.Exists(dst)) { res.Skipped.Add(m.From + " (place taken)"); left.Add(m); continue; }
                     Directory.CreateDirectory(Path.GetDirectoryName(dst));

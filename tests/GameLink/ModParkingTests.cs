@@ -201,16 +201,16 @@ namespace NyangTalk.Tests
                 {
                     f.ShowCategory("link");
                     Func<string, Button> btn = t => f.Area.Content.Controls.OfType<Button>().FirstOrDefault(b => b.Text == t);
-                    var park = btn(rig.Host.Prefs.L("mods.park"));
-                    var go = btn(rig.Host.Prefs.L("mods.parkGo"));
+                    var park = f.Area.Content.Controls.OfType<Button>().Single(b => b.Name == "connection-setup");
+                    var go = f.Area.Content.Controls.OfType<Button>().Single(b => b.Name == "connection-apply");
                     A.True(park != null && park.Visible, "offered when an earlier setup is there");
                     A.True(go != null && !go.Visible, "the doing button is hidden at first");
                     A.False(btn(rig.Host.Prefs.L("mods.restore")).Visible, "nothing to put back yet");
-                    A.True(f.Area.Content.Controls.OfType<Label>().Any(l => l.Text == rig.Host.Prefs.L("mods.kept")), "says NyangTalk would run on the earlier BepInEx");
                     int formsBefore = System.Windows.Forms.Application.OpenForms.Count;
                     park.PerformClick();
+                    WaitPreview(rig);
                     A.Eq(formsBefore, System.Windows.Forms.Application.OpenForms.Count, "no dialog window");
-                    A.True(f.Area.Content.Controls.OfType<Label>().Any(l => l.Text.StartsWith(rig.Host.Prefs.L("mods.parkConfirm"))), "the question in plain words, right below");
+                    A.True(f.Area.Content.Controls.OfType<Label>().Any(l => l.Text.Contains(rig.Host.Prefs.L("flow.parkImpact"))), "impact explains that earlier files will be kept");
                     A.True(go.Visible, "and the button that does it");
                     A.True(File.Exists(Path.Combine(g, "winhttp.dll")) && Directory.Exists(Path.Combine(g, "BepInEx")), "nothing moved before the second click");
                 }
@@ -235,14 +235,15 @@ namespace NyangTalk.Tests
                 {
                     settings.ShowCategory("link");
                     var buttons = settings.Area.Content.Controls.OfType<Button>().ToList();
-                    var park = buttons.Single(b => b.Text == rig.Host.Prefs.L("mods.park"));
-                    var confirm = buttons.Single(b => b.Text == rig.Host.Prefs.L("mods.parkGo"));
+                    var park = buttons.Single(b => b.Name == "connection-setup");
+                    var confirm = buttons.Single(b => b.Name == "connection-apply");
                     settings.Area.EnsureVisible(park);
                     park.PerformClick();
+                    WaitPreview(rig);
                     System.Windows.Forms.Application.DoEvents();
                     var visible = settings.Area.RectangleToClient(confirm.RectangleToScreen(confirm.ClientRectangle));
                     A.True(settings.Area.ClientRectangle.Contains(visible), "the required second button must be visible after the first click: " + visible + " in " + settings.Area.ClientRectangle);
-                    A.True(settings.Area.Content.Controls.OfType<Label>().Any(l => l.Text.Contains(rig.Host.Prefs.L("mods.parkGo"))), "the notice explicitly names the second button");
+                    A.True(settings.Area.Content.Controls.OfType<Label>().Any(l => l.Text.Contains(confirm.Text)), "the notice explicitly names the apply button");
                     A.True(File.Exists(Path.Combine(game, "winhttp.dll")), "preview never moves or deletes files");
                     A.Eq(ParkOutcome.Done, link.Parking.ParkAll(game).Outcome, "fixture now stores the fake earlier mod");
                     settings.ShowCategory("link");
@@ -256,6 +257,103 @@ namespace NyangTalk.Tests
                     A.True(settings.Area.ClientRectangle.Contains(visible), language + "/" + fontSize + ": restore confirmation is also visible");
                     A.False(File.Exists(Path.Combine(game, "winhttp.dll")), "restore preview does not restore any files");
                 }
+            }
+        }
+
+        private static void WaitPreview(UiRig rig)
+        {
+            var until = DateTime.UtcNow.AddSeconds(10);
+            while (rig.Form.Work.Active && DateTime.UtcNow < until) { System.Windows.Forms.Application.DoEvents(); System.Threading.Thread.Sleep(10); }
+            A.False(rig.Form.Work.Active, "preview completed within the fixture deadline");
+        }
+
+        [Test("UX,install,own-runtime")]
+        public static void NyangTalkRuntimeFilesDoNotOfferArchivingItsOwnInstallation()
+        {
+            using (var rig = new UiRig("own-runtime-plan", 0))
+            {
+                var game = Ctx.NewDir("own-game-runtime");
+                File.WriteAllText(Path.Combine(game, "BongoCat.exe"), "fake");
+                Directory.CreateDirectory(Path.Combine(game, "BongoCat_Data", "Managed"));
+                File.WriteAllText(Path.Combine(game, "BongoCat_Data", "Managed", "Assembly-CSharp.dll"), "fake");
+                rig.Host.Prefs.Settings.Set("link.gameDir", game);
+                var link = Shell.Link; var control = new TrackedGame(); link.Game = control; link.Installer.IsGameRunning = () => false; link.Installer.Precheck = dir => null;
+                link.PayloadSource = () => { var p = FullPayload(); p.Version = LinkServices.GameLinkVersion; return p; };
+                var payload = link.LoadPayload();
+                A.Eq(InstallOutcome.Done, link.Installer.Install(game, payload).Outcome, "the fixture has an owned NyangTalk loader and plugin");
+                foreach (var file in new[] { @"BepInEx\LogOutput.log", @"BepInEx\cache\chainloader_typeloader.dat", @"BepInEx\cache\harmony_interop_cache.dat", @"BepInEx\config\BepInEx.cfg" })
+                {
+                    var path = Path.Combine(game, file); Directory.CreateDirectory(Path.GetDirectoryName(path)); File.WriteAllText(path, "generated by the running loader");
+                }
+                var before = Snapshot(game); var plan = link.InspectConnectionPlan();
+                A.False(plan.MoveEarlier, "runtime cache, log and BepInEx.cfg from our own install are not an earlier program");
+                A.True(plan.FilesCurrent, "all bundled files and the recorded component version match");
+                control.Running = true; plan = link.InspectConnectionPlan();
+                A.False(plan.RestartGame, "an unchanged working game does not need a restart");
+                string outcome = null; link.ExecuteConnectionPlan(plan, (text, bad) => { A.False(bad, "no-op succeeds"); outcome = text; });
+                A.True(outcome != null && control.Closes == 0 && control.Opens == 0, "no-op never closes or launches the game");
+                foreach (var language in new[] { "ko", "en", "ja" })
+                foreach (int points in new[] { 8, 11, 16 })
+                {
+                    rig.Host.Prefs.Settings.Set("ui.language", language); rig.Host.Prefs.Settings.Set("screen.fontSize", points);
+                    using (var settings = SettingsWindowTests.Open(rig, 560, 420))
+                    {
+                    settings.ShowCategory("link");
+                    settings.Area.Content.Controls.OfType<Button>().Single(b => b.Name == "connection-setup").PerformClick(); WaitPreview(rig);
+                    var note = settings.Area.Content.Controls.OfType<Label>().Single(l => l.Name == "connection-plan");
+                    A.Eq(string.Format(rig.Host.Prefs.L("flow.currentConnection"), payload.Version), note.Text, "current install gets its own honest result");
+                    A.False(settings.Area.Content.Controls.OfType<Button>().Single(b => b.Name == "connection-apply").Visible, "no unnecessary apply or archive button");
+                    int needed = TextRenderer.MeasureText(note.Text, note.Font, new System.Drawing.Size(note.Width, int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix).Height;
+                    A.True(note.Height >= needed, "the complete status fits at " + language + "/" + points);
+                    }
+                }
+                rig.Host.Chat.Status.ProducerVersion = "0.1.0";
+                plan = link.InspectConnectionPlan(); A.True(plan.RestartOnly && plan.FilesCurrent, "updated files with an old in-memory component need only a restart");
+                rig.Host.Chat.Status.ProducerVersion = payload.Version;
+                var foreign = Path.Combine(game, "BepInEx", "plugins", "OtherMod.dll"); File.WriteAllText(foreign, "other mod");
+                A.True(link.InspectConnectionPlan().MoveEarlier, "a genuine other plugin still requires explicit archiving"); File.Delete(foreign);
+                var extra = Path.Combine(game, "BepInEx", "config", "OtherMod.cfg"); File.WriteAllText(extra, "earlier mod settings");
+                A.True(link.InspectConnectionPlan().MoveEarlier, "unknown earlier settings are not silently adopted"); File.Delete(extra);
+                var next = link.LoadPayload(); next.Add(Installer.PluginDll, Encoding.UTF8.GetBytes("updated connector"), false);
+                var update = link.InspectConnectionPlan(next);
+                A.True(update.Installed && !update.FilesCurrent && !update.MoveEarlier, "a connector update preserves our runtime files in place");
+                A.Eq(before.Count, Snapshot(game).Count, "inspection does not change files");
+                foreach (var file in before) A.Eq(file.Value, Snapshot(game)[file.Key], "preserve original bytes: " + file.Key);
+                string broken; var record = rig.Host.Docs.Load(Installer.RecordDoc, out broken);
+                record["game_dir"] = game + "-other-installation"; rig.Host.Docs.Save(Installer.RecordDoc, record);
+                A.True(link.InspectConnectionPlan().MoveEarlier, "a record from another folder does not establish ownership");
+                File.Delete(Path.Combine(rig.Dir, "data", Installer.RecordDoc + ".json"));
+                A.True(link.InspectConnectionPlan().MoveEarlier, "missing ownership cannot be silently adopted");
+            }
+        }
+
+        private sealed class TrackedGame : IGameControl
+        {
+            public bool Running; public int Closes, Opens;
+            public bool IsRunning { get { return Running; } }
+            public bool RequestClose(TimeSpan wait, out string why) { Closes++; Running = false; why = null; return true; }
+            public bool LaunchViaSteam(out string why) { Opens++; Running = true; why = null; return true; }
+            public bool InstallElevated(string dir, out string why) { why = "not supported by fixture"; return false; }
+        }
+
+        [Test("UX,install,stale-preview")]
+        public static void UnifiedPreviewDetectsChangedFilesAndRefusesDuplicateWork()
+        {
+            using (var rig = new UiRig("setup-stale", 0))
+            {
+                string game = FakeGameWithEarlierMod(); rig.Host.Prefs.Settings.Set("link.gameDir", game);
+                var link = Shell.Link; link.Game = new NotRunning(); link.Installer.IsGameRunning = () => false; link.Parking.GameRunning = () => false;
+                var plan = link.InspectConnectionPlan(); A.True(plan.MoveEarlier && plan.Block == null, "adaptive preview selects archive and install");
+                File.WriteAllText(Path.Combine(game, "BepInEx", "plugins", "added-after-preview.dll"), "new user file");
+                string result = null; bool failed = false;
+                link.ExecuteConnectionPlan(plan, (text, bad) => { result = text; failed = bad; });
+                WaitPreview(rig);
+                A.True(failed && result == rig.Host.Prefs.L("flow.planChanged"), "changed impact requires another preview");
+                A.True(File.Exists(Path.Combine(game, "winhttp.dll")) && File.Exists(Path.Combine(game, "BepInEx", "plugins", "added-after-preview.dll")), "no files moved from a stale preview");
+                rig.Form.Work.Begin("work.installing", true);
+                link.ExecuteConnectionPlan(link.InspectConnectionPlan(), (text, bad) => { result = text; failed = bad; });
+                A.Eq(rig.Host.Prefs.L("work.busy"), result, "another entry point cannot enter during work");
+                rig.Form.Work.End();
             }
         }
 

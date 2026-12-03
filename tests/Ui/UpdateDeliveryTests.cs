@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using System.Windows.Forms;
 using NyangTalk.Adapters.Update;
 using NyangTalk.App;
@@ -13,6 +14,33 @@ namespace NyangTalk.Tests
 {
     public static class UpdateDeliveryTests
     {
+        private sealed class CancelHttp : ICancellableHttp
+        {
+            public IHttp Inner; public Action Cancel;
+            public HttpResult Get(Uri url, long max, string agent) { return Inner.Get(url, max, agent); }
+            public HttpResult Get(Uri url, long max, string agent, CancellationToken token, Action<long, long> progress)
+            {
+                if (progress != null) { progress(4096, 8192); Cancel(); token.ThrowIfCancellationRequested(); }
+                return Inner.Get(url, max, agent);
+            }
+        }
+        [Test("UX,update,cancel")]
+        public static void CancellingAnAutomaticDownloadPublishesNothingAndAllowsExplicitRetry()
+        {
+            using (var release = new Release())
+            using (var settings = SettingsWindowTests.Open(release.Rig))
+            {
+                Shell.Link.UpdateHttp = new CancelHttp { Inner = release.Http, Cancel = release.Rig.Form.Work.Cancel };
+                settings.ShowCategory("about"); release.Button(settings, "update.checkNow").PerformClick();
+                System.Windows.Forms.Application.DoEvents();
+                A.Eq(release.Rig.Host.Prefs.L("work.cancelled"), Shell.Link.LastUpdateText, "cancel has its own result");
+                A.Eq<string>(null, Shell.Link.ReadyVersion, "cancel does not publish a ready version");
+                A.False(File.Exists(new VersionStore(release.Rig.Dir).ExeFor(Release.Version)), "no staged executable");
+                Shell.Link.UpdateHttp = release.Http;
+                release.Button(settings, "update.checkNow").PerformClick(); System.Windows.Forms.Application.DoEvents();
+                A.Eq(Release.Version, Shell.Link.ReadyVersion, "explicit later retry uses a new cancellation token");
+            }
+        }
         private sealed class Release : IDisposable
         {
             public const string Version = "0.2.0";
@@ -31,6 +59,7 @@ namespace NyangTalk.Tests
                 var request = new ReleaseRequest { Version = Version, ExePath = path, Sequence = 100, ChecksPassed = true,
                     AssetUrlBase = "https://github.com/Alexandros509/NyangTalk/releases/download", Changelog = "## [0.2.0] - test",
                     SourceDir = Path.Combine(Ctx.Root, "third_party", "sources"), Notes = { { "ko", "검사" }, { "en", "test" }, { "ja", "テスト" } } };
+                request.PublishedUtc = Rig.Clock.Now;
                 var result = ReleaseBuilder.Run(request, Key, Shell.Link.UpdateKeys, summary => true, (v, json, sig) =>
                 {
                     Http.Put(UpdateSource.DefaultInfoUrl, Encoding.UTF8.GetBytes(json));

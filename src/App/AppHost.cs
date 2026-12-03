@@ -32,8 +32,10 @@ namespace NyangTalk.App
         public readonly JsonDocumentStore Docs;
         public readonly FileExchange Exchange;
         public readonly FileHistoryStore History;
+        public readonly EmoteCatalog Emotes;
         public readonly PreferencesService Prefs;
         public readonly ChatService Chat;
+        public readonly LobbyActions Lobby;
         public readonly PortraitCache Portraits = new PortraitCache();
         public readonly FakeGame Demo;      // non-null only in --demo mode
         public readonly List<string> Log = new List<string>();
@@ -45,13 +47,18 @@ namespace NyangTalk.App
             Directory.CreateDirectory(dataRoot);
             Docs = new JsonDocumentStore(Path.Combine(dataRoot, "data"));
             Exchange = new FileExchange(Path.Combine(dataRoot, "exchange"), Docs);
+            Exchange.UtcNow = () => Clock.UtcNow;
             History = new FileHistoryStore(Path.Combine(dataRoot, "history"));
+            Emotes = new EmoteCatalog(Docs, Path.Combine(dataRoot, "exchange"));
             Prefs = new PreferencesService(Docs);
             Prefs.Load();
             Chat = new ChatService(Exchange, History, Clock, Bus, Prefs, Docs);
+            Lobby = new LobbyActions(Exchange, Clock);
             if (demo) Demo = new FakeGame(Path.Combine(dataRoot, "exchange"));
             LogFile = new LogFile(Path.Combine(dataRoot, "logs"));
+            Emotes.Report = message => AddLog("emote cache: " + message);
             PrivateWords = KnownWords;
+            if (History.RecoveryError != null) AddLog("history recovery: " + History.RecoveryError);
         }
 
         /// <summary>95-SPEC 2.5: the log file in the app data (5 MB, two earlier files).</summary>
@@ -106,6 +113,6 @@ namespace NyangTalk.App
     public static class AppVersion
     {
         /// <summary>Full SemVer shown on screen; file version is MAJOR.MINOR.PATCH.0 (01-OVERVIEW 2.2).</summary>
-        public const string Text = "0.1.11";
+        public const string Text = "0.1.12";
     }
 }

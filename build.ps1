@@ -47,7 +47,8 @@ function Invoke-Csc([string]$target, [string]$outFile, [string[]]$sources, [stri
             Move-Item -Force $outFile $aside
         }
     }
-    & $csc /noconfig "@$rsp"
+    # Diagnostics belong to the host stream; they must not become Build-Plugin's boolean return value.
+    & $csc /noconfig "@$rsp" | ForEach-Object { Write-Host $_ }
     if ($LASTEXITCODE -ne 0) { throw "csc failed for $outFile" }
 }
 
@@ -64,7 +65,8 @@ function Build-Plugin {
     # The game's mscorlib is stripped (the C# 5 compiler cannot emit against it), so the plugin compiles against the
     # .NET Framework 4.x reference set; tests check every member the plugin uses exists in the game's own libraries.
     # Game and BepInEx DLLs are compile references only and are never copied into the build output.
-    $prefs = @("$fw\mscorlib.dll", "$fw\System.dll", "$fw\System.Core.dll", "$managed\UnityEngine.dll", "$managed\UnityEngine.CoreModule.dll", "$managed\UnityEngine.SharedInternalsModule.dll", "$managed\UnityEngine.ImageConversionModule.dll", $bep)
+    $harmony = Join-Path (Split-Path $bep) "0Harmony.dll"
+    $prefs = @("$fw\mscorlib.dll", "$fw\System.dll", "$fw\System.Core.dll", "$managed\UnityEngine.dll", "$managed\UnityEngine.CoreModule.dll", "$managed\UnityEngine.SharedInternalsModule.dll", "$managed\UnityEngine.ImageConversionModule.dll", $bep, $harmony)
     foreach ($p in $prefs) { if (-not (Test-Path $p)) { Write-Host "plugin skipped (missing compile reference: $p)"; return $false } }
     $src = Get-Sources @("src\Shared", "src\Plugin")
     Invoke-Csc "library" (Join-Path $out "NyangTalk.GameLink.dll") $src $prefs @("/platform:anycpu")

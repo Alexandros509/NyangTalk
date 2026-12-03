@@ -80,6 +80,7 @@ namespace NyangTalk.App.Rendering
         public Func<string, string> AliasOf = id => null;
         /// <summary>Request ids of "확인 못 함" messages whose "다시 보내기" was pressed once and now wait for "그래도 보내기".</summary>
         public Func<string, bool> AskingResend = id => false;
+        public Func<OutgoingMessage, bool> CanRetry = message => true;
         public Func<string, bool> AskingRestore = id => false;
         /// <summary>Emote id → picture file and name from the game component (null: unknown).</summary>
         public Func<string, NyangTalk.Application.EmoteInfo> EmoteOf = id => null;
@@ -234,7 +235,7 @@ namespace NyangTalk.App.Rendering
                 bool asking = !restoring && o.State == OutgoingState.Unconfirmed && AskingResend(o.RequestId);
                 string[] buttons = restoring ? new[] { "send.restoreCancel", "send.restoreReplace" }
                     : asking ? new[] { "send.resendCancel", "send.resendAnyway" }
-                    : o.State == OutgoingState.NotDelivered ? new[] { "send.delete", "send.restore" }
+                    : o.State == OutgoingState.NotDelivered || !CanRetry(o) ? new[] { "send.delete", "send.restore" }
                     : new[] { "send.delete", "send.retry", "send.restore" };
                 if (asking || restoring)
                 {
@@ -282,10 +283,16 @@ namespace NyangTalk.App.Rendering
         {
             switch (reason)
             {
+                case "lobby-changing": return style.L("send.blocked.Working");
                 case "speech-not-ready": return style.L("send.speechNotReady");
                 case "too-long": return style.L("send.blocked.TooLong");
                 case "not-in-lobby": return style.L("send.notInLobby");
                 case "send-unsupported": return style.L("link.sendBroken");
+                case "WrongGame": case "WrongLobby": return style.L("send.contextChanged");
+                case "Expired": return style.L("send.requestExpired");
+                case "WrongSchema": return style.L("send.componentUpdate");
+                case "write-failed": return style.L("send.localWriteFailed");
+                case "native-not-sent": return style.L("send.nativeNotSent");
                 default: return style.L("send.gameRejected");
             }
         }

@@ -6,7 +6,7 @@ using NyangTalk.Domain.Update;
 namespace NyangTalk.Domain.GameLink
 {
     /// <summary>Feature areas judged separately (10-SPEC 3장).</summary>
-    public enum FeatureArea { ChatReceive, ChatSend, LobbyInfo, Participants, Appearance, Chest }
+    public enum FeatureArea { ChatReceive, ChatSend, LobbyInfo, Participants, Appearance, Chest, LobbyControl }
 
     public enum LinkState
     {
@@ -147,6 +147,7 @@ namespace NyangTalk.Domain.GameLink
         private string _key;
         private long? _eventsAtLastRead;
         private long _appCount;
+        private long _lastEvents;
         private DateTime _lastReadUtc;
 
         public bool Warning { get; private set; }
@@ -157,18 +158,20 @@ namespace NyangTalk.Domain.GameLink
         /// <param name="key">game session and lobby; a change starts over.</param>
         /// <param name="componentEvents">null when the component does not report it (older component): no judgement.</param>
         /// <param name="appReceived">total chat lines the app has read so far.</param>
-        public bool Observe(DateTime nowUtc, bool connected, string key, long? componentEvents, long appReceived)
+        public bool Observe(DateTime nowUtc, bool connected, string key, long? componentEvents, long appReceived, int minimumMissing = MinMissing)
         {
             if (!connected || componentEvents == null) { Reset(); return false; }
             long ev = componentEvents.Value;
-            if (_eventsAtLastRead == null || key != _key || ev < _eventsAtLastRead.Value || appReceived != _appCount)
+            if (_eventsAtLastRead == null || key != _key || ev < _lastEvents || appReceived < _appCount)
             {
                 _key = key; _eventsAtLastRead = ev; _appCount = appReceived; _lastReadUtc = nowUtc;
-                Warning = false; Missing = 0;
+                _lastEvents = ev; Warning = false; Missing = 0;
                 return false;
             }
-            Missing = ev - _eventsAtLastRead.Value;
-            Warning = Missing >= MinMissing && nowUtc - _lastReadUtc >= Window;
+            _lastEvents = ev;
+            Missing = Math.Max(0, (ev - _eventsAtLastRead.Value) - (appReceived - _appCount));
+            if (Missing < minimumMissing) _lastReadUtc = nowUtc;
+            Warning = Missing >= minimumMissing && nowUtc - _lastReadUtc >= Window;
             return Warning;
         }
     }

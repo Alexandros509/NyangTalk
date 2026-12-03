@@ -61,7 +61,7 @@ namespace NyangTalk.Tests
         {
             var s = new Setup { Root = Ctx.NewDir("upd") };
             var keys = new List<byte[]> { Signatures.PublicOf(s.Key), Signatures.PublicOf(s.NextKey) };
-            s.Svc = new UpdateService(s.Http, new JsonDocumentStore(Path.Combine(s.Root, "docs")), SemVersion.Parse(current), keys, s.Root) { InfoUrl = new Uri(InfoUrl) };
+            s.Svc = new UpdateService(s.Http, new JsonDocumentStore(Path.Combine(s.Root, "docs")), SemVersion.Parse(current), keys, s.Root) { InfoUrl = new Uri(InfoUrl), UtcNow = () => Fake.T0 };
             return s;
         }
 
@@ -69,6 +69,7 @@ namespace NyangTalk.Tests
         {
             var exe = FakeExe(version);
             var r = new ReleaseRequest { ChecksPassed = true, Version = version, Channel = channel, ExePath = exe, Sequence = seq, AssetUrlBase = AssetBase, Changelog = "## [" + version + "] - x\n", Notes = { { "ko", "변경" }, { "en", "change" }, { "ja", "変更" } }, SourceDir = Path.Combine(Ctx.Root, "third_party", "sources") };
+            r.PublishedUtc = Fake.T0;
             var res = ReleaseBuilder.Run(r, signer ?? s.Key, new List<byte[]> { Signatures.PublicOf(s.Key), Signatures.PublicOf(s.NextKey) }, sum => true, (v, j, sig) => { });
             A.True(res.Uploaded, "release built: " + res.StoppedAt);
             var info = Encoding.UTF8.GetBytes(res.UpdateJson);

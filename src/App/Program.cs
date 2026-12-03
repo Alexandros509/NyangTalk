@@ -91,7 +91,8 @@ namespace NyangTalk.App
                 versions.ConfirmStarted(AppVersion.Text);   // "정상 시작" mark for the launcher
                 if (rolledBack != null)
                 {
-                    new NyangTalk.Adapters.Update.UpdateService(null, host.Docs, AppHost.Version, AppHost.UpdateKeys, data).Block(NyangTalk.Domain.Update.SemVersion.Parse(rolledBack));
+                    if (!new NyangTalk.Adapters.Update.UpdateService(null, host.Docs, AppHost.Version, AppHost.UpdateKeys, data).Block(NyangTalk.Domain.Update.SemVersion.Parse(rolledBack)))
+                        host.AddLog("update rollback block not saved; trusted state kept for recovery");
                     form.ShowNotice("rolledback", host.Prefs.L("update.rolledBack"));
                 }
                 if (versions.BrokenCopy != null) form.ShowNotice("versions-broken", string.Format(host.Prefs.L("update.stateBroken"), System.IO.Path.GetFileName(versions.BrokenCopy)));
@@ -175,6 +176,7 @@ namespace NyangTalk.App
             var form = new MainForm(host);
             var link = new LinkServices(host, form);
             Link = link;
+            form.Connection = link;
             form.AutomationStatusText = link.AutomationStatus;
             form.ReconnectAction = link.Reconnect;
 

@@ -12,8 +12,9 @@ namespace NyangTalk.Shared
     /// </summary>
     public static class Exchange
     {
-        public const string Schema = "1.0.0";
-        public const string ComponentVersion = "0.1.6";
+        public const string Schema = "1.1.0";
+        public const string ComponentVersion = "0.1.7";
+        public const int RequestVersion = 2;
         public const string StatusFile = "status.json";
         public const string ParticipantsFile = "participants.json";
         public const string AppearanceFile = "appearance.json";
@@ -55,6 +56,7 @@ namespace NyangTalk.Shared
             var d = new Dictionary<string, object>(StringComparer.Ordinal);
             d["schema"] = Schema;
             d["producer_version"] = producerVersion;
+            d["request_version"] = (long)RequestVersion;
             return d;
         }
 
@@ -84,7 +86,24 @@ namespace NyangTalk.Shared
             return d;
         }
 
-        public enum RequestCheck { Ok, TooLarge, Malformed, BadSession, Expired, WrongSchema }
+        public static Dictionary<string, object> MakeRequest(byte[] key, string requestId, string lobbyId, string text, DateTime nowUtc, string gameSession)
+        {
+            var d = MakeRequest(key, requestId, lobbyId, text, nowUtc);
+            d["request_version"] = (long)RequestVersion; d["game_session"] = gameSession;
+            d["session"] = Sign(key, CanonicalRequest(d));
+            return d;
+        }
+
+        private static string CanonicalRequest(Dictionary<string, object> d)
+        {
+            // Length-prefix every field; a newline in the text cannot change the request's context.
+            var b = new StringBuilder("NyangTalk/send/2:");
+            foreach (var k in new[] { "request_id", "lobby_id", "game_session", "created_utc", "expires_utc", "text" })
+            { var s = Json.Str(d, k) ?? ""; b.Append(s.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(s); }
+            return b.ToString();
+        }
+
+        public enum RequestCheck { Ok, TooLarge, Malformed, BadSession, Expired, WrongSchema, WrongGame, WrongLobby, Duplicate, Busy }
 
         /// <summary>Validation done by the game component before anything reaches the game (40-SPEC 3장, 6장 10번).</summary>
         public static RequestCheck Verify(byte[] rawFile, byte[] key, DateTime nowUtc, out Dictionary<string, object> request)
@@ -101,13 +120,41 @@ namespace NyangTalk.Shared
             var exp = Json.Str(d, "expires_utc"); var sig = Json.Str(d, "session");
             if (id == null || lobby == null || text == null || exp == null || sig == null) return RequestCheck.Malformed;
             if (key == null || key.Length < 16) return RequestCheck.BadSession;
-            var expect = Sign(key, Canonical(id, lobby, text, exp));
+            var version = Json.Long(d, "request_version", 1);
+            if (version != 1 && version != RequestVersion) return RequestCheck.WrongSchema;
+            var expect = Sign(key, version == RequestVersion ? CanonicalRequest(d) : Canonical(id, lobby, text, exp));
             if (!FixedTimeEquals(expect, sig)) return RequestCheck.BadSession;
             DateTime expires;
             if (!TryIso(exp, out expires)) return RequestCheck.Malformed;
             if (nowUtc > expires) return RequestCheck.Expired;
             request = d;
             return RequestCheck.Ok;
+        }
+
+        public static bool IsRequestId(string id)
+        {
+            if (id == null || id.Length != 32) return false;
+            foreach (char c in id) if (!(c >= '0' && c <= '9') && !(c >= 'a' && c <= 'f')) return false;
+            return true;
+        }
+
+        /// <summary>The mutating receiver requires v2; old request formats are readable but never executed.</summary>
+        public static RequestCheck VerifyForGame(byte[] raw, byte[] key, DateTime now, string gameSession, string lobby, string fileId, RequestLedger ledger, out Dictionary<string, object> request)
+        {
+            var check = Verify(raw, key, now, out request);
+            if (check != RequestCheck.Ok) return check;
+            if (Json.Long(request, "request_version", 0) != RequestVersion) return RequestCheck.WrongSchema;
+            var id = Json.Str(request, "request_id");
+            if (!IsRequestId(id) || id != fileId) return RequestCheck.Malformed;
+            if (ledger.Seen(id, now)) return RequestCheck.Duplicate;
+            if (string.IsNullOrEmpty(gameSession) || Json.Str(request, "game_session") != gameSession) return RequestCheck.WrongGame;
+            if (string.IsNullOrEmpty(lobby) || Json.Str(request, "lobby_id") != lobby) return RequestCheck.WrongLobby;
+            DateTime created, expires;
+            if (!TryIso(Json.Str(request, "created_utc"), out created) || !TryIso(Json.Str(request, "expires_utc"), out expires)
+                || created > now.AddSeconds(5) || created < now - RequestLifetime || expires < created || expires > created + RequestLifetime)
+                return RequestCheck.Expired;
+            if (string.IsNullOrWhiteSpace(Json.Str(request, "text"))) return RequestCheck.Malformed;
+            return ledger.Reserve(id, expires, now);
         }
 
         private static bool FixedTimeEquals(string a, string b)
@@ -123,6 +170,18 @@ namespace NyangTalk.Shared
             var k = new byte[32];
             using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(k);
             return k;
+        }
+
+        /// <summary>Detects record corruption; this checksum is not an authentication claim.</summary>
+        public static string MessageChecksum(IDictionary<string, object> record)
+        {
+            var data = new StringBuilder();
+            foreach (var key in new[] { "id", "lobby_id", "game_session", "event_sequence", "sender_id", "sender_name", "body", "kind", "emote_id", "time_utc", "mine" })
+            {
+                object value; record.TryGetValue(key, out value); var s = Json.Write(value);
+                data.Append(s.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(s);
+            }
+            using (var hash = SHA256.Create()) return BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(data.ToString()))).Replace("-", "").ToLowerInvariant();
         }
     }
 }

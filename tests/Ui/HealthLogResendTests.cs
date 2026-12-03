@@ -90,7 +90,8 @@ namespace NyangTalk.Tests
             A.False(w.Observe(t.AddSeconds(5), true, "s|L", ev + 3, app), "not before 20 s");
             A.False(w.Observe(t.AddSeconds(19), true, "s|L", ev + 3, app), "19 s");
             A.True(w.Observe(t.AddSeconds(20), true, "s|L", ev + 3, app), "20 s: warning");
-            A.False(w.Observe(t.AddSeconds(21), true, "s|L", ev + 4, app + 1), "a line read clears it");
+            A.True(w.Observe(t.AddSeconds(21), true, "s|L", ev + 4, app + 1), "one arrival does not hide the other three missing events");
+            A.False(w.Observe(t.AddSeconds(22), true, "s|L", ev + 4, app + 4), "complete catch-up clears the gap");
             A.False(w.Observe(t.AddSeconds(60), false, "s|L", ev + 9, app + 1), "disconnected: not judged");
             A.False(w.Observe(t.AddSeconds(90), true, "s|L", null, app + 1), "older component without the count: not judged");
             w.Observe(t.AddSeconds(100), true, "s|L", 50, app + 1);
@@ -230,11 +231,12 @@ namespace NyangTalk.Tests
                 f.Reconnect();
                 var offer = f.Notices.Current;
                 A.True(offer.ActionText == L("notice.btn.park") && offer.Action != null, "result offers moving the other mods");
+                string setupPage = null; f.SettingsOpener = category => setupPage = category;
                 offer.Action();
-                A.True(f.Notices.Current.Key.StartsWith("confirm-park:"), "asks before moving");
+                A.Eq("link", setupPage, "opens the unified impact preview before moving");
                 rig.Step();   // the game writes again: Disconnected -> Connected
                 A.Eq(LinkState.Connected, rig.Host.Chat.Link, "link changed");
-                A.True(f.Notices.Current.Key.StartsWith("confirm-park:"), "the question stays; only a 다시 연결 result gives way to a link change");
+                A.Eq("link", setupPage, "a status change cannot start installation or accept the preview");
                 Shell.Link.ForeignModsBlocked = false;
             }
         }

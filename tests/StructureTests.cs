@@ -43,7 +43,9 @@ namespace NyangTalk.Tests
         {
             var patterns = new[] { @"(?i)\btyping\b", "작성 중", "入力中", @"(?i)\bblock(ed)?User", @"(?i)hidePerson", @"(?i)mute(d)?User", "차단", "숨기기\\s*\\(사람", "ブロック",
                 // 60-SPEC 4장 8번 (2026-11-19): join/leave notices and opening Steam profiles were removed
-                @"(?i)presence", "들어왔어요", "나갔어요", "入室", "退室", @"(?i)\bjoined\b", @"(?i)steamcommunity", @"(?i)OpenProfile", "프로필 열기" };
+                // Explicit lobby controls were approved on 2026-12-02. Their completion phase is allowed;
+                // automatic participant arrival/departure notifications remain outside the product scope.
+                @"(?i)presence", "들어왔어요", "나갔어요", "入室", "退室", @"(?i)steamcommunity", @"(?i)OpenProfile", "프로필 열기" };
             var files = Directory.GetFiles(Path.Combine(Ctx.Root, "src"), "*.cs", SearchOption.AllDirectories);
             var hits = files.SelectMany(f => patterns.Where(p => Regex.IsMatch(File.ReadAllText(f), p)).Select(p => Path.GetFileName(f) + ":" + p)).ToList();
             A.True(hits.Count == 0, "forbidden feature words: " + string.Join("; ", hits));

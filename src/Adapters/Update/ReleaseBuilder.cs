@@ -103,6 +103,7 @@ namespace NyangTalk.Adapters.Update
 
     public sealed class ReleaseRequest
     {
+        public DateTime PublishedUtc;
         public string Version;
         public string Channel = "stable";
         public string ExePath;
@@ -216,11 +217,12 @@ namespace NyangTalk.Adapters.Update
             string sha;
             using (var h = SHA256.Create()) sha = BitConverter.ToString(h.ComputeHash(exe)).Replace("-", "").ToLowerInvariant();
             var name = "NyangTalk-" + r.Version + ".exe";
+            var published = r.PublishedUtc == DateTime.MinValue ? DateTime.UtcNow : r.PublishedUtc;
             var info = new Dictionary<string, object>
             {
                 { "product", UpdatePolicy.Product }, { "channel", r.Channel }, { "version", r.Version },
                 { "game_component", new Dictionary<string, object> { { "version", r.GameComponentVersion }, { "accepts", r.GameComponentAccepts } } },
-                { "published_utc", Exchange.Iso(DateTime.UtcNow) }, { "sequence", r.Sequence }, { "min_from_version", r.MinFromVersion },
+                { "published_utc", Exchange.Iso(published) }, { "metadata_version", 2L }, { "expires_utc", Exchange.Iso(published.AddDays(89)) }, { "sequence", r.Sequence }, { "min_from_version", r.MinFromVersion },
                 { "asset", new Dictionary<string, object> { { "name", name }, { "url", (r.AssetUrlBase ?? "") + "/v" + r.Version + "/" + name }, { "size", (long)exe.Length }, { "sha256", sha } } },
                 { "game_payload_changed", r.GamePayloadChanged },
                 { "notes", r.Notes.ToDictionary(kv => kv.Key, kv => (object)kv.Value) },

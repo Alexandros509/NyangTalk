@@ -5,7 +5,7 @@ using NyangTalk.Domain.Conversation;
 
 namespace NyangTalk.Domain.Sending
 {
-    public enum SendBlock { None, Empty, TooLong, Disconnected, NotAllowed, Archived, Duplicate }
+    public enum SendBlock { None, Empty, TooLong, Disconnected, NotAllowed, Archived, Duplicate, WrongLobby, ComponentUpdate, Working }
 
     public enum OutgoingState
     {

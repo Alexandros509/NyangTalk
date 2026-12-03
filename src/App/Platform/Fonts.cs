@@ -24,9 +24,13 @@ namespace NyangTalk.App.Platform
             { "SUIT", new[] { "SUIT-Regular.ttf", "SUIT-Bold.ttf" } },
         };
 
-        private static readonly PrivateFontCollection Collection = new PrivateFontCollection();
+        private static readonly object Gate = new object();
+        // Keep each family's native collection alive independently. Adding another family must not
+        // alter the collection backing FontFamily objects already used by controls and painters.
+        private static readonly Dictionary<string, PrivateFontCollection> Collections = new Dictionary<string, PrivateFontCollection>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, FontFamily> Loaded = new Dictionary<string, FontFamily>(StringComparer.OrdinalIgnoreCase);
         private static readonly List<IntPtr> Pinned = new List<IntPtr>();   // memory must stay alive while the fonts are used
+        private static readonly Dictionary<string, List<Tuple<IntPtr, int>>> Buffers = new Dictionary<string, List<Tuple<IntPtr, int>>>(StringComparer.OrdinalIgnoreCase);
 
         private static byte[] ReadFontFile(string file)
         {
@@ -43,24 +47,44 @@ namespace NyangTalk.App.Platform
         /// <summary>Loads a bundled family on first use. Returns null if it is not bundled or could not be loaded.</summary>
         public static FontFamily Family(string name)
         {
+            lock (Gate) return LoadFamily(name);
+        }
+        private static FontFamily LoadFamily(string name)
+        {
             FontFamily fam;
             if (Loaded.TryGetValue(name, out fam)) return fam;
             string[] files;
             if (!Bundled.TryGetValue(name, out files)) return null;
-            foreach (var f in files)
+            List<Tuple<IntPtr, int>> buffers;
+            if (!Buffers.TryGetValue(name, out buffers))
             {
-                var data = ReadFontFile(f);
-                if (data == null) { Loaded[name] = null; return null; }
-                var ptr = Marshal.AllocCoTaskMem(data.Length);
-                Marshal.Copy(data, 0, ptr, data.Length);
-                Pinned.Add(ptr);
-                uint count = 0;
-                AddFontMemResourceEx(ptr, (uint)data.Length, IntPtr.Zero, ref count);
-                Collection.AddMemoryFont(ptr, data.Length);
+                var bytes = files.Select(ReadFontFile).ToArray();
+                if (bytes.Any(data => data == null)) return null;
+                buffers = new List<Tuple<IntPtr, int>>();
+                foreach (var data in bytes)
+                {
+                    var ptr = Marshal.AllocCoTaskMem(data.Length);
+                    Marshal.Copy(data, 0, ptr, data.Length);
+                    Pinned.Add(ptr);
+                    uint count = 0;
+                    AddFontMemResourceEx(ptr, (uint)data.Length, IntPtr.Zero, ref count);
+                    buffers.Add(Tuple.Create(ptr, data.Length));
+                }
+                Buffers[name] = buffers;
             }
-            fam = Collection.Families.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
-            Loaded[name] = fam;
-            return fam;
+            // A failed native lookup is retried once with a fresh collection and never cached as
+            // a permanent missing font. Both GDI and GDI+ still use the same process-private bytes.
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                var collection = new PrivateFontCollection();
+                foreach (var buffer in buffers) collection.AddMemoryFont(buffer.Item1, buffer.Item2);
+                var families = collection.Families;
+                fam = families.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+                foreach (var other in families) if (!ReferenceEquals(other, fam)) other.Dispose();
+                if (fam != null) { Collections[name] = collection; Loaded[name] = fam; return fam; }
+                collection.Dispose();
+            }
+            return null;
         }
 
         /// <summary>Creates a font by family name, preferring the bundled copy; falls back to the system UI font.</summary>

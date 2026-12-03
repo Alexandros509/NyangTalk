@@ -21,6 +21,8 @@ namespace NyangTalk.Domain.Update
         public string GameComponentVersion;
         public string GameComponentAccepts;
         public DateTime PublishedUtc;
+        public int MetadataVersion = 1;
+        public DateTime? ExpiresUtc;
         public long Sequence;
         public SemVersion MinFromVersion;
         public UpdateAsset Asset;

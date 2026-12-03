@@ -1,7 +1,21 @@
 {
-  "contract_version": 5,
-  "note": "Game members used for interoperability by the NyangTalk game component. Read from game metadata on 2026-11-19 (Steam buildid 26754239, Unity 6000.2.8f1).",
+  "contract_version": 6,
+  "note": "Game members used for interoperability by the NyangTalk game component. Rechecked against installed game metadata on 2026-12-02 (Unity 6000.2.8f1); emote payload is the game's EmoteMessage structure.",
   "verified_fingerprints": [],
+  "automation_profiles": [
+    {
+      "id": "windows-supported-20261202",
+      "files": {
+        "BongoCat_Data/Managed/Assembly-CSharp.dll": "be8765e79828a90ac31a38349d041cafe796ff952bc3c18f12df43d62081e33d",
+        "BongoCat_Data/Managed/com.rlabrecque.steamworks.net.dll": "fbcc85ef09622d4eb454b1b9c30a3426bba23b4c6f2f9b7187f4378ca4fa07fd",
+        "BongoCat_Data/Managed/Heathen.Steamworks.dll": "e879d72caf1e12cd76b4eeb84a4d99362a0eb07da3a27ccc11fea486f4dd8fa0",
+        "BongoCat_Data/Managed/UnityEngine.CoreModule.dll": "1c324e5593b8ba351af876d5e36cca9fe1d3384cb2d42762fa43892f0abf374c",
+        "BongoCat_Data/Managed/Unity.Addressables.dll": "33abea9626a6286728eac4198b58445ea60d69c57badeda9278f5d47d957ae9a",
+        "BepInEx/unstripped/mscorlib.dll": "947db308d9d996456ff90bbb2c0812189240007a06148a4b953baa9f4b228b3e",
+        "BepInEx/core/0Harmony.dll": "1a21cc03424fc82c3dd1346905d16494536b9595ae4162228d99fb7c285c1031"
+      }
+    }
+  ],
   "entries": [
     {
       "id": "mp.instance",
@@ -41,8 +55,29 @@
       "name": [
         "OnEmoteReceived"
       ],
-      "returns": "BongoCat.Multiplayer.SteamMultiplayer+Bus`1<System.Int32>",
-      "required": false
+      "returns": "BongoCat.Multiplayer.SteamMultiplayer+Bus`1<BongoCat.Multiplayer.SteamMultiplayer+EmoteMessage>"
+    },
+    {
+      "id": "emote.message",
+      "area": "ChatReceive",
+      "assembly": "Assembly-CSharp",
+      "type": [
+        "BongoCat.Multiplayer.SteamMultiplayer+EmoteMessage"
+      ],
+      "kind": "type"
+    },
+    {
+      "id": "emote.itemId",
+      "area": "ChatReceive",
+      "assembly": "Assembly-CSharp",
+      "type": [
+        "BongoCat.Multiplayer.SteamMultiplayer+EmoteMessage"
+      ],
+      "kind": "field",
+      "name": [
+        "ItemId"
+      ],
+      "returns": "System.Int32"
     },
     {
       "id": "bus.global",
@@ -147,9 +182,13 @@
       "id": "speech.text",
       "area": "ChatSend",
       "assembly": "Assembly-CSharp",
-      "type": ["Vfx.CatSpeech"],
+      "type": [
+        "Vfx.CatSpeech"
+      ],
       "kind": "field",
-      "name": ["_speechText"],
+      "name": [
+        "_speechText"
+      ],
       "returns": "TMPro.TMP_Text",
       "required": false
     },
@@ -157,9 +196,13 @@
       "id": "speech.bubble",
       "area": "ChatSend",
       "assembly": "Assembly-CSharp",
-      "type": ["Vfx.CatSpeech"],
+      "type": [
+        "Vfx.CatSpeech"
+      ],
       "kind": "field",
-      "name": ["_speechBubble"],
+      "name": [
+        "_speechBubble"
+      ],
       "returns": "UnityEngine.GameObject",
       "required": false
     },
@@ -797,9 +840,13 @@
       "id": "bwf.maskCapitalization",
       "area": "ChatSend",
       "assembly": "Assembly-CSharp-firstpass",
-      "type": ["Crosstales.BWF.Model.Enum.ManagerMask"],
+      "type": [
+        "Crosstales.BWF.Model.Enum.ManagerMask"
+      ],
       "kind": "field",
-      "name": ["Capitalization"],
+      "name": [
+        "Capitalization"
+      ],
       "returns": "Crosstales.BWF.Model.Enum.ManagerMask",
       "static": true,
       "required": false
@@ -1061,6 +1108,207 @@
       "returns": "System.Void",
       "params": [],
       "note": "the game's own click on another member's chest (80-SPEC 2장)"
+    },
+    {
+      "id": "lobby.lookup",
+      "area": "LobbyControl",
+      "assembly": "Heathen.Steamworks",
+      "type": [
+        "Heathen.SteamworksIntegration.API.Matchmaking+Client"
+      ],
+      "kind": "method",
+      "name": [
+        "RequestLobbyList"
+      ],
+      "returns": "System.Void",
+      "params": [
+        "System.Action`2<Heathen.SteamworksIntegration.LobbyData[],System.Boolean>"
+      ],
+      "static": true
+    },
+    {
+      "id": "lobby.filterCode",
+      "area": "LobbyControl",
+      "assembly": "Heathen.Steamworks",
+      "type": [
+        "Heathen.SteamworksIntegration.API.Matchmaking+Client"
+      ],
+      "kind": "method",
+      "name": [
+        "AddRequestLobbyListStringFilter"
+      ],
+      "returns": "System.Void",
+      "params": [
+        "System.String",
+        "System.String",
+        "Steamworks.ELobbyComparison"
+      ],
+      "static": true
+    },
+    {
+      "id": "lobby.filterDistance",
+      "area": "LobbyControl",
+      "assembly": "Heathen.Steamworks",
+      "type": [
+        "Heathen.SteamworksIntegration.API.Matchmaking+Client"
+      ],
+      "kind": "method",
+      "name": [
+        "AddRequestLobbyListDistanceFilter"
+      ],
+      "returns": "System.Void",
+      "params": [
+        "Steamworks.ELobbyDistanceFilter"
+      ],
+      "static": true
+    },
+    {
+      "id": "lobby.equal",
+      "area": "LobbyControl",
+      "assembly": "com.rlabrecque.steamworks.net",
+      "type": [
+        "Steamworks.ELobbyComparison"
+      ],
+      "kind": "field",
+      "name": [
+        "k_ELobbyComparisonEqual"
+      ],
+      "returns": "Steamworks.ELobbyComparison",
+      "static": true
+    },
+    {
+      "id": "lobby.worldwide",
+      "area": "LobbyControl",
+      "assembly": "com.rlabrecque.steamworks.net",
+      "type": [
+        "Steamworks.ELobbyDistanceFilter"
+      ],
+      "kind": "field",
+      "name": [
+        "k_ELobbyDistanceFilterWorldwide"
+      ],
+      "returns": "Steamworks.ELobbyDistanceFilter",
+      "static": true
+    },
+    {
+      "id": "lobby.fromId",
+      "area": "LobbyControl",
+      "assembly": "Heathen.Steamworks",
+      "type": [
+        "Heathen.SteamworksIntegration.LobbyData"
+      ],
+      "kind": "method",
+      "name": [
+        "op_Implicit"
+      ],
+      "returns": "Heathen.SteamworksIntegration.LobbyData",
+      "params": [
+        "System.UInt64"
+      ],
+      "static": true
+    },
+    {
+      "id": "lobby.requestData",
+      "area": "LobbyControl",
+      "assembly": "Heathen.Steamworks",
+      "type": [
+        "Heathen.SteamworksIntegration.API.Matchmaking+Client"
+      ],
+      "kind": "method",
+      "name": [
+        "RequestLobbyData"
+      ],
+      "returns": "System.Boolean",
+      "params": [
+        "Heathen.SteamworksIntegration.LobbyData"
+      ],
+      "static": true
+    },
+    {
+      "id": "lobby.join",
+      "area": "LobbyControl",
+      "assembly": "Heathen.Steamworks",
+      "type": [
+        "Heathen.SteamworksIntegration.LobbyData"
+      ],
+      "kind": "method",
+      "name": [
+        "Join"
+      ],
+      "returns": "System.Void",
+      "params": [
+        "System.Action`2<Heathen.SteamworksIntegration.LobbyEnter,System.Boolean>"
+      ]
+    },
+    {
+      "id": "lobby.leave",
+      "area": "LobbyControl",
+      "assembly": "Heathen.Steamworks",
+      "type": [
+        "Heathen.SteamworksIntegration.LobbyData"
+      ],
+      "kind": "method",
+      "name": [
+        "Leave"
+      ],
+      "returns": "System.Void",
+      "params": []
+    },
+    {
+      "id": "lobby.full",
+      "area": "LobbyControl",
+      "assembly": "Heathen.Steamworks",
+      "type": [
+        "Heathen.SteamworksIntegration.LobbyData"
+      ],
+      "kind": "property",
+      "name": [
+        "Full"
+      ],
+      "returns": "System.Boolean"
+    },
+    {
+      "id": "lobby.closed",
+      "area": "LobbyControl",
+      "assembly": "Heathen.Steamworks",
+      "type": [
+        "Heathen.SteamworksIntegration.LobbyData"
+      ],
+      "kind": "property",
+      "name": [
+        "IsClosedLobby"
+      ],
+      "returns": "System.Boolean"
+    },
+    {
+      "id": "lobby.enterResponse",
+      "area": "LobbyControl",
+      "assembly": "Heathen.Steamworks",
+      "type": [
+        "Heathen.SteamworksIntegration.LobbyEnter"
+      ],
+      "kind": "property",
+      "name": [
+        "Response"
+      ],
+      "returns": "Steamworks.EChatRoomEnterResponse"
+    },
+    {
+      "id": "lobby.decode",
+      "area": "LobbyControl",
+      "assembly": "Assembly-CSharp",
+      "type": [
+        "BongoCat.BaseConverter"
+      ],
+      "kind": "method",
+      "name": [
+        "DecodeFromBase59"
+      ],
+      "returns": "System.UInt64",
+      "params": [
+        "System.String"
+      ],
+      "static": true
     }
   ]
 }

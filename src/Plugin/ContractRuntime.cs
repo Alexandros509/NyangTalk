@@ -32,6 +32,7 @@ namespace NyangTalk.GameLink
         public void ResolveAll()
         {
             Missing.Clear();
+            _members.Clear(); _types.Clear(); Areas.Clear();
             foreach (var e in _contract.Entries)
             {
                 if (!Resolve(e)) Missing.Add(e.Id);
@@ -62,19 +63,50 @@ namespace NyangTalk.GameLink
                             case "property": m = t.GetProperty(name, flags); break;
                             case "event": m = t.GetEvent(name, flags); break;
                             default:
-                                m = t.GetMethods(flags).FirstOrDefault(x => x.Name == name && x.GetParameters().Length == e.Params.Count);
+                                m = t.GetMethods(flags).FirstOrDefault(x => x.Name == name && Matches(x, e));
                                 break;
                         }
                     }
                     catch (AmbiguousMatchException) { m = null; }
-                    if (m != null) { _members[e.Id] = m; _types[e.Id] = t; return true; }
+                    if (m != null && Matches(m, e)) { _members[e.Id] = m; _types[e.Id] = t; return true; }
                 }
             }
             return false;
         }
 
+        private static string Shape(Type type)
+        {
+            if (type.IsGenericParameter) return (type.DeclaringMethod == null ? "!" : "!!") + type.GenericParameterPosition;
+            if (type.IsByRef) return Shape(type.GetElementType()) + "&";
+            if (type.IsPointer) return Shape(type.GetElementType()) + "*";
+            if (type.IsArray) return Shape(type.GetElementType()) + "[" + new string(',', type.GetArrayRank() - 1) + "]";
+            if (!type.IsGenericType) return type.FullName;
+            return type.GetGenericTypeDefinition().FullName + "<" + string.Join(",", type.GetGenericArguments().Select(Shape)) + ">";
+        }
+
+        private static bool Matches(MemberInfo member, ContractEntry entry)
+        {
+            // Validate the open base declaration for inherited singleton fields such as !0 Instance.
+            if (entry.Inherited && member.DeclaringType.IsGenericType && !member.DeclaringType.IsGenericTypeDefinition)
+            {
+                var definition = member.DeclaringType.GetGenericTypeDefinition();
+                member = (MemberInfo)definition.GetField(member.Name, All) ?? definition.GetProperty(member.Name, All);
+                if (member == null) return false;
+            }
+            var field = member as FieldInfo;
+            if (field != null) return field.IsStatic == entry.Static && Shape(field.FieldType) == entry.Returns;
+            var property = member as PropertyInfo;
+            if (property != null) return property.GetGetMethod(true) != null && property.GetGetMethod(true).IsStatic == entry.Static && Shape(property.PropertyType) == entry.Returns;
+            var ev = member as EventInfo;
+            if (ev != null) return (entry.Returns == null || Shape(ev.EventHandlerType) == entry.Returns) && ev.GetAddMethod(true).IsStatic == entry.Static;
+            var method = member as MethodInfo;
+            return method != null && method.IsStatic == entry.Static && Shape(method.ReturnType) == entry.Returns
+                && method.GetParameters().Select(p => Shape(p.ParameterType)).SequenceEqual(entry.Params);
+        }
+
         public bool Has(string id) { return _members.ContainsKey(id) || _types.ContainsKey(id); }
         public Type TypeOf(string id) { Type t; return _types.TryGetValue(id, out t) ? t : null; }
+        public MethodInfo Method(string id) { MemberInfo m; return _members.TryGetValue(id, out m) ? m as MethodInfo : null; }
 
         /// <summary>Reads a field or property (static when target is null). Returns null when unavailable.</summary>
         public object Get(string id, object target)
@@ -115,7 +147,7 @@ namespace NyangTalk.GameLink
         {
             var actionType = typeof(Action<,>).MakeGenericType(idType, valueType);
             var mi = owner.GetType().GetMethod(handlerName, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-            if (mi.IsGenericMethodDefinition) mi = mi.MakeGenericMethod(idType);
+            if (mi.IsGenericMethodDefinition) mi = mi.MakeGenericMethod(mi.GetGenericArguments().Length == 2 ? new[] { idType, valueType } : new[] { idType });
             return Delegate.CreateDelegate(actionType, owner, mi);
         }
     }

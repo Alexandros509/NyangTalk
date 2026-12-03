@@ -31,7 +31,8 @@ namespace NyangTalk.Adapters.Storage
                 {
                     var inj = FailureInjector;
                     if (inj != null) { var e = inj(path); if (e != null) throw e; }
-                    File.WriteAllBytes(tmp, data);
+                    using (var stream = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    { stream.Write(data, 0, data.Length); stream.Flush(true); }
                     if (File.Exists(path)) File.Replace(tmp, path, null, true);
                     else File.Move(tmp, path);
                     return;

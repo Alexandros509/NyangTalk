@@ -5,13 +5,14 @@ using System.Linq;
 namespace NyangTalk.App
 {
     /// <summary>What a notice is about; a smaller number wins the one line (95-SPEC 2.6: connection problems first).</summary>
-    public enum NoticeKind { Connection = 0, Update = 1, Health = 2, Info = 3 }
+    public enum NoticeKind { Operation = -2, LobbyAction = -1, Connection = 0, Update = 1, Health = 2, Info = 3 }
 
     public sealed class NoticeEntry
     {
         public string Key;          // dismissing remembers this key
         public NoticeKind Kind;
         public string Text;
+        public string Details;
         public string ActionText;   // null: no button
         public Action Action;
     }
@@ -29,7 +30,7 @@ namespace NyangTalk.App
         public void Set(NoticeEntry e)
         {
             NoticeEntry old;
-            if (_slots.TryGetValue(e.Kind, out old) && old.Key == e.Key && old.Text == e.Text && old.ActionText == e.ActionText) { old.Action = e.Action; return; }
+            if (_slots.TryGetValue(e.Kind, out old) && old.Key == e.Key && old.Text == e.Text && old.ActionText == e.ActionText && old.Details == e.Details) { old.Action = e.Action; return; }
             _slots[e.Kind] = e;
             Raise();
         }

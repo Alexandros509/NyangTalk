@@ -26,6 +26,7 @@ namespace NyangTalk.GameLink
         private string _lobbyId;
         private int _seq;
         private long _chatEvents;
+        private readonly Dictionary<string, long> _roomSequences = new Dictionary<string, long>();
         private readonly Dictionary<ulong, string> _names = new Dictionary<ulong, string>();
         private readonly HashSet<string> _currentMembers = new HashSet<string>();
         private readonly ComponentErrors _errors = new ComponentErrors();
@@ -55,9 +56,9 @@ namespace NyangTalk.GameLink
             catch (Exception) { }   // diagnostics must never disturb the game
         }
 
-        private void OnEnable() { Diag("OnEnable"); }
-        private void OnDisable() { Diag("OnDisable"); }
-        private void OnDestroy() { Diag("OnDestroy"); }
+        private void OnEnable() { if (_automationContract != null) StartAutomationValidation(_automationContract); Diag("OnEnable"); }
+        private void OnDisable() { Safe("unhook", ReleaseRuntime); Diag("OnDisable"); }
+        private void OnDestroy() { Safe("unhook", ReleaseRuntime); Diag("OnDestroy"); }
 
         private void Awake()
         {
@@ -70,10 +71,13 @@ namespace NyangTalk.GameLink
                 var here = Path.GetDirectoryName(Info.Location);
                 var contract = ContractFile.Parse(Encoding.UTF8.GetString(File.ReadAllBytes(Path.Combine(here, "contract.json"))));
                 _c = new ContractRuntime(contract);
+                StartAutomationValidation(contract);
                 PrepareCatalog();
                 Directory.CreateDirectory(_dir);
                 Directory.CreateDirectory(Path.Combine(_dir, Exchange.OutboxDir));
                 Directory.CreateDirectory(Path.Combine(_dir, Exchange.ResultsDir));
+                Directory.CreateDirectory(Path.Combine(_dir, LobbyWire.Requests));
+                Directory.CreateDirectory(Path.Combine(_dir, LobbyWire.Results));
                 Logger.LogInfo("NyangTalk GameLink " + Version + " ready; exchange: " + _dir);
                 Diag("Awake done; areas=" + _c.Areas.Count + " error=" + (_errors.Error ?? "none"));
             }
@@ -95,8 +99,10 @@ namespace NyangTalk.GameLink
             }
             Safe("resolve", () => { if (_c.Areas.Count == 0 || !_hooked) _c.ResolveAll(); });
             Safe("hook", Hook);
+            Safe("send-observer", EnsureNetworkObserver);
             Safe("trim", TrimDaily);
             Safe("lobby", WriteLobby);
+            Safe("lobby-control", ProcessLobbyCommands);
             Safe("outbox", ProcessOutbox);
             Safe("chest", ChestTick);
             // The status file is the app's only sign of life: when the full status cannot be built, a minimal one still goes
@@ -120,6 +126,8 @@ namespace NyangTalk.GameLink
             d["can_send"] = false;
             d["hooked"] = _hooked;
             d["chat_events"] = _chatEvents;
+            d["room_event_sequence"] = RoomSequence();
+            d["subscription_generation"] = _subscriptions.Generation;
             d["error"] = _errors.Error;
             if (!d.ContainsKey("areas")) d["areas"] = new Dictionary<string, object>();
             d["game_session"] = _gameSession;
@@ -148,19 +156,48 @@ namespace NyangTalk.GameLink
 
         private void Hook()
         {
-            if (_hooked || !_c.Areas.ContainsKey("ChatReceive") || !_c.Areas["ChatReceive"]) return;
+            _hooked = false;
+            if (!_c.Areas.ContainsKey("ChatReceive") || !_c.Areas["ChatReceive"]) { _subscriptions.Dispose(); return; }
             var mp = _c.Get("mp.instance", null);
-            if (mp == null) return; // multiplayer object not created yet
             var idType = _c.TypeOf("steamid.value");
-            var chatBus = _c.Get("mp.chatBus", mp);
-            var list = _c.Get("bus.global", chatBus) as IList;
-            if (list == null) return;
-            list.Add(ContractRuntime.MakeAction(this, "OnChat", idType, typeof(string)));
-            var emoteBus = _c.Has("mp.emoteBus") ? _c.Get("mp.emoteBus", mp) : null;
+            var chatBus = mp == null ? null : _c.Get("mp.chatBus", mp);
+            var list = chatBus == null ? null : _c.Get("bus.global", chatBus) as IList;
+            if (_chatCallback == null && idType != null) _chatCallback = ContractRuntime.MakeAction(this, "OnChat", idType, typeof(string));
+            var emoteType = _c.TypeOf("emote.message");
+            if (_emoteCallback == null && idType != null && emoteType != null) _emoteCallback = ContractRuntime.MakeAction(this, "OnEmote", idType, emoteType);
+            var emoteBus = mp != null && _c.Has("mp.emoteBus") ? _c.Get("mp.emoteBus", mp) : null;
             var elist = emoteBus == null ? null : _c.Get("bus.global", emoteBus) as IList;
-            if (elist != null) elist.Add(ContractRuntime.MakeAction(this, "OnEmote", idType, typeof(int)));
-            _hooked = true;
-            Logger.LogInfo("chat hooks registered");
+            long before = _subscriptions.Generation;
+            _hooked = _subscriptions.Rebind(mp, list, elist, _chatCallback, _emoteCallback);
+            if (before != _subscriptions.Generation) Diag("chat subscription generation=" + _subscriptions.Generation + " hooked=" + _hooked);
+        }
+
+        private void EnsureNetworkObserver()
+        {
+            if (_network == null && DateTime.UtcNow >= _nextObserverTry)
+            {
+                _nextObserverTry = DateTime.UtcNow.AddSeconds(30);
+                var observer = new NetworkObserver();
+                try { observer.Install(_c.Method("mp.sendSpeech")); _network = observer; Diag("network send observer ready"); }
+                catch (Exception ex) { observer.Dispose(); Diag("network observer unavailable: " + ex.GetType().Name); }
+            }
+        }
+
+        private readonly BusSubscription _subscriptions = new BusSubscription();
+        private Delegate _chatCallback, _emoteCallback;
+        private NetworkObserver _network;
+        private DateTime _nextObserverTry;
+        private void ReleaseHooks()
+        {
+            _subscriptions.Dispose(); _hooked = false;
+            _nextObserverTry = DateTime.MinValue;
+            if (_network != null) { _network.Dispose(); _network = null; }
+        }
+        private void ReleaseRuntime()
+        {
+            if (_lobbyRuntime != null) { _lobbyRuntime.Dispose(); _lobbyRuntime = null; }
+            ReleaseHooks();
+            lock (_automationLock) { _automationGeneration++; if (_automationValidation != null) { _automationValidation.Dispose(); _automationValidation = null; } }
         }
 
         private ulong IdOf(object steamId)
@@ -182,13 +219,21 @@ namespace NyangTalk.GameLink
             Safe("chat-write", () => Record(IdOf(sender), text ?? "", "text", null));
         }
 
-        private void OnEmote<TId>(TId sender, int emote)
+        private void OnEmote<TId, TEmote>(TId sender, TEmote message)
         {
-            Safe("emote-write", () => { Record(IdOf(sender), "emote:" + emote, "emote", emote.ToString()); RequestEmotePicture(emote); });
+            Safe("emote-write", () => {
+                var item = _c.Get("emote.itemId", message);
+                if (!(item is int)) throw new InvalidDataException("emote item id unavailable");
+                int emote = (int)item;
+                Record(IdOf(sender), "emote:" + emote, "emote", emote.ToString()); RequestEmotePicture(emote);
+            });
         }
 
         private void Record(ulong sender, string body, string kind, string emoteId)
         {
+            // A game-side room switch can precede the next periodic status write.
+            var actual = CurrentLobby();
+            _lobbyId = actual == null ? null : IdOf(_c.Get("lobby.steamId", actual)).ToString();
             if (_lobbyId == null) return;
             _chatEvents++;   // reported in status as chat_events (95-SPEC 2.4), counted before the write so a failed write shows
             ulong me = MyId();
@@ -207,6 +252,8 @@ namespace NyangTalk.GameLink
         private void AppendMessage(ulong sender, string name, string body, string kind, string emoteId, bool mine)
         {
             var d = Exchange.Header(Version);
+            long sequence; _roomSequences.TryGetValue(_lobbyId, out sequence); _roomSequences[_lobbyId] = ++sequence;
+            d["event_sequence"] = sequence;
             d["id"] = _lobbyId + "-" + DateTime.UtcNow.Ticks + "-" + (++_seq);
             d["lobby_id"] = _lobbyId;
             d["sender_id"] = sender.ToString();
@@ -217,6 +264,7 @@ namespace NyangTalk.GameLink
             d["time_utc"] = Exchange.Iso(DateTime.UtcNow);
             d["mine"] = mine;
             d["game_session"] = _gameSession;
+            d["record_sha256"] = Exchange.MessageChecksum(d);
             var line = Json.Write(d) + "\n";
             var path = Path.Combine(_dir, Exchange.LobbyFile(_lobbyId));
             var bytes = new UTF8Encoding(false).GetBytes(line);
@@ -342,15 +390,24 @@ namespace NyangTalk.GameLink
             else d["lobby"] = null;
             bool sendOk = _c.Areas.ContainsKey("ChatSend") && _c.Areas["ChatSend"];
             d["can_send"] = sendOk && lobby != null && MainSpeech() != null;
+            d["lobby_command_version"] = (long)LobbyWire.Version;
+            d["lobby_control_supported"] = _lobbyRuntime != null && _lobbyRuntime.Available;
+            d["can_join_lobby"] = _lobbyRuntime != null && _lobbyRuntime.Available && MyId() != 0;
+            d["can_leave_lobby"] = _lobbyRuntime != null && _lobbyRuntime.Available && lobby != null;
+            d["lobby_action_id"] = _lobbyRuntime == null ? null : _lobbyRuntime.RequestId;
+            d["lobby_action_phase"] = _lobbyRuntime == null ? null : _lobbyRuntime.Phase;
             d["char_limit"] = (long)CharLimit();
             var me = MyId();
             d["my_steam_id"] = me == 0 ? null : me.ToString();
             d["hooked"] = _hooked;
             d["chat_events"] = _chatEvents;
+            d["room_event_sequence"] = RoomSequence();
+            d["subscription_generation"] = _subscriptions.Generation;
             d["error"] = _errors.Error;
             var areas = new Dictionary<string, object>();
             foreach (var kv in _c.Areas) areas[kv.Key] = kv.Value;
             if (!_hooked) areas["ChatReceive"] = false; // resolved but not yet listening: not "working"
+            lock (_automationLock) if (_automationValidation == null || !_automationValidation.Supported) areas["Chest"] = false;
             d["areas"] = areas;
             d["game_session"] = _gameSession;
             d["emotes"] = EmoteStatus();
@@ -361,31 +418,50 @@ namespace NyangTalk.GameLink
 
         // ---------------------------------------------------------------- send
 
+        private long RoomSequence() { long value; return _lobbyId != null && _roomSequences.TryGetValue(_lobbyId, out value) ? value : 0; }
+
         private byte[] SessionKey()
         {
             var p = Path.Combine(_dir, Exchange.SessionKeyFile);
             if (!File.Exists(p)) return null;
-            try { return Convert.FromBase64String(Encoding.UTF8.GetString(ExchangeFiles.ReadAllBytes(p)).Trim()); } catch (FormatException) { return null; }
+            byte[] raw;
+            if (!ExchangeFiles.TryReadAllBytes(p, out raw)) return null;
+            try { return Convert.FromBase64String(Encoding.UTF8.GetString(raw).Trim()); } catch (FormatException) { return null; }
         }
 
         private void ProcessOutbox()
         {
             var dir = Path.Combine(_dir, Exchange.OutboxDir);
-            var files = Directory.GetFiles(dir, "*.json");
-            if (files.Length == 0) return;
+            var files = new List<string>();
+            foreach (var file in Directory.EnumerateFiles(dir, "*.json")) { files.Add(file); if (files.Count == 4) break; }
+            if (files.Count == 0) return;
             var key = SessionKey();
+            if (key == null) return;
+            int handled = 0;
             foreach (var f in files)
             {
+                if (handled++ >= 4) break;
                 byte[] raw;
-                try { raw = File.ReadAllBytes(f); File.Delete(f); } catch (IOException) { continue; }
+                try { if (!ExchangeFiles.TryReadAllBytes(f, out raw, Exchange.MaxRequestBytes)) continue; File.Delete(f); }
+                catch (InvalidDataException ex) { Diag("request too large: " + ex.GetType().Name); File.Delete(f); continue; }
+                catch (IOException) { continue; }
                 Dictionary<string, object> req;
-                var check = Exchange.Verify(raw, key, DateTime.UtcNow, out req);
-                if (check != Exchange.RequestCheck.Ok) { Logger.LogWarning("refused request " + Path.GetFileName(f) + ": " + check); continue; }
+                var fileId = Path.GetFileNameWithoutExtension(f);
+                var check = Exchange.VerifyForGame(raw, key, DateTime.UtcNow, _gameSession, _lobbyId, fileId, _requests, out req);
+                if (check != Exchange.RequestCheck.Ok)
+                {
+                    Diag("request refused id=" + fileId + " reason=" + check);
+                    // A duplicate must not overwrite the first request's successful result.
+                    if (req != null && Json.Str(req, "request_id") == fileId && Exchange.IsRequestId(fileId) && check != Exchange.RequestCheck.Duplicate)
+                        WriteSendResult(fileId, "rejected", check.ToString());
+                    continue;
+                }
                 var id = Json.Str(req, "request_id");
                 var text = Json.Str(req, "text");
                 string result = "delivered", reason = null;
                 int limit = CharLimit();
                 if (_lobbyId == null || Json.Str(req, "lobby_id") != _lobbyId) { result = "rejected"; reason = "not-in-lobby"; }
+                else if (_lobbyRuntime != null && _lobbyRuntime.Changing) { result = "rejected"; reason = "lobby-changing"; }
                 else if (limit > 0 && text.Length > limit) { result = "rejected"; reason = "too-long"; }
                 else if (!_c.Has("speech.send")) { result = "rejected"; reason = "send-unsupported"; }
                 else
@@ -400,18 +476,28 @@ namespace NyangTalk.GameLink
                             string filterReason = "filter";
                             bool? blocked = null;
                             try { blocked = FilterBlocks(text, out filterReason); } catch (Exception fex) { Logger.LogWarning("filter check: " + fex.Message); }
-                            if (!FilteredSend.Run(blocked, () => _c.Call("speech.send", speech, text)))
-                            { result = "filtered"; reason = filterReason; }
+                            // The game's own path is authoritative. The precheck only explains an observed refusal.
+                            bool? entered;
+                            if (_network != null) entered = _network.Invoke(text, () => _c.Call("speech.send", speech, text));
+                            else { _c.Call("speech.send", speech, text); entered = null; }
+                            if (entered == false) { result = blocked == true ? "filtered" : "rejected"; reason = blocked == true ? filterReason : "native-not-sent"; }
+                            else if (entered == null) { result = "unconfirmed"; reason = "observer-unavailable"; }
                             try { Diag("app-send key=" + SpeechTrace.Key(text) + " result=" + result + " reason=" + (reason ?? "none")); }
                             catch (Exception ex) { Diag("speech trace unavailable: " + ex.GetType().Name); }
                         }
                     }
-                    catch (Exception ex) { result = "rejected"; reason = ex.GetType().Name; }
+                    catch (Exception ex) { result = "unconfirmed"; reason = "native-call-error"; Diag("native send failed: " + ex.GetType().Name); }
                 }
-                var r = Exchange.Header(Version);
-                r["request_id"] = id; r["result"] = result; r["reason"] = reason;
-                WriteAtomic(Path.Combine(Exchange.ResultsDir, id + ".json"), Json.Write(r));
+                WriteSendResult(id, result, reason);
             }
+        }
+
+        private readonly RequestLedger _requests = new RequestLedger();
+        private void WriteSendResult(string id, string result, string reason)
+        {
+            var r = Exchange.Header(Version);
+            r["request_id"] = id; r["result"] = result; r["reason"] = reason; r["game_session"] = _gameSession;
+            WriteAtomic(Path.Combine(Exchange.ResultsDir, id + ".json"), Json.Write(r));
         }
 
         /// <summary>

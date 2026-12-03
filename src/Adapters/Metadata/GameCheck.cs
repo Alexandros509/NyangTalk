@@ -94,6 +94,8 @@ namespace NyangTalk.Adapters.Metadata
             report.Fingerprint = Fingerprint(gameDir, null);
             var world = new World(ManagedDir(gameDir), fullProfileDir);
             CheckContract(world, contract, report);
+            if (report.Areas.ContainsKey("Chest") && report.Areas["Chest"])
+                using (var automation = AutomationValidation.Check(gameDir, contract.AutomationProfiles)) report.Areas["Chest"] = automation.Supported;
             if (!string.IsNullOrEmpty(fullProfileDir)) report.Mix.AddRange(CheckMixing(world));
             report.AssembliesRead = world.Loaded.Count;
             report.TypesRead = world.Loaded.Values.Where(a => a != null).Sum(a => a.Types.Count);

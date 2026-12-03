@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using NyangTalk.Adapters.Metadata;
 using NyangTalk.Adapters.Storage;
 using NyangTalk.Application;
@@ -122,6 +123,9 @@ namespace NyangTalk.Adapters.GameLink
         public const string DoorstopEntry = "winhttp.dll";
         private readonly IDocumentStore _docs;
         private readonly string _backupRoot;
+        private readonly object _operationGate = new object();
+        private PathBoundary.Lease _operationPaths;
+        private InstallJournal _journal;
         public Func<bool> IsGameRunning = () => Process.GetProcessesByName("BongoCat").Length > 0;
         /// <summary>Pre-install mixing check (40-SPEC 1.1 3번); returns the report for the configuration after install.</summary>
         public Func<string, CheckReport> Precheck = gameDir => null;
@@ -141,7 +145,7 @@ namespace NyangTalk.Adapters.GameLink
             // a damaged record stays a stop sign until the user resolves it (the .broken copy is removed by hand)
             if (d == null && (broken != null || _docs.Exists(RecordDoc) || _docs.HasBrokenCopy(RecordDoc)))
                 throw new InvalidDataException("install record unreadable" + (broken != null ? ": kept as " + broken : ""));
-            if (d == null) return null;
+            if (d == null || d.Count == 0) return null;
             var r = new InstallRecord { ComponentVersion = Json.Str(d, "component_version") };
             foreach (var o in Json.List(d, "files") ?? new List<object>())
             {
@@ -226,7 +230,7 @@ namespace NyangTalk.Adapters.GameLink
 
         public InstallResult Install(string gameDir, Payload payload)
         {
-            try { return InstallCore(gameDir, payload); }
+            try { return Exclusive(gameDir, () => InstallCore(gameDir, payload)); }
             catch (InvalidDataException ex) { return new InstallResult { Outcome = InstallOutcome.RecordUnreadable, Reasons = { ex.Message } }; }
         }
 
@@ -265,6 +269,11 @@ namespace NyangTalk.Adapters.GameLink
 
         public InstallResult Uninstall(string gameDir)
         {
+            return Exclusive(gameDir, () => UninstallCore(gameDir));
+        }
+
+        private InstallResult UninstallCore(string gameDir)
+        {
             InstallRecord record;
             try { record = LoadRecord(); }
             catch (InvalidDataException ex) { return new InstallResult { Outcome = InstallOutcome.RecordUnreadable, Reasons = { ex.Message } }; }
@@ -283,6 +292,11 @@ namespace NyangTalk.Adapters.GameLink
         }
 
         public InstallResult SetEnabled(string gameDir, bool enabled)
+        {
+            return Exclusive(gameDir, () => SetEnabledCore(gameDir, enabled));
+        }
+
+        private InstallResult SetEnabledCore(string gameDir, bool enabled)
         {
             InstallRecord record;
             try { record = LoadRecord(); }
@@ -312,6 +326,43 @@ namespace NyangTalk.Adapters.GameLink
         /// <summary>Test hook: throws before the given action index runs (simulates a failure mid-way).</summary>
         public int FailBeforeAction = -1;
 
+        private InstallResult Exclusive(string gameDir, Func<InstallResult> operation)
+        {
+            lock (_operationGate)
+            {
+                string key = Payload.Hash(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(gameDir).ToUpperInvariant())).Substring(0, 24);
+                using (var mutex = new Mutex(false, "Local\\NyangTalk.Install." + key))
+                {
+                    bool acquired = false;
+                    try
+                    {
+                        try { acquired = mutex.WaitOne(0); } catch (AbandonedMutexException) { acquired = true; }
+                        if (!acquired) return new InstallResult { Outcome = InstallOutcome.Blocked, Reasons = { "another installation is running" } };
+                        using (_operationPaths = new PathBoundary.Lease())
+                        {
+                            _operationPaths.Protect(gameDir, gameDir); _operationPaths.Protect(_backupRoot, _backupRoot);
+                            _journal = new InstallJournal(gameDir, _backupRoot, _docs);
+                            if (_journal.Pending && IsGameRunning()) return new InstallResult { Outcome = InstallOutcome.Blocked, Reasons = { "close the game before installation recovery" } };
+                            bool recovered = _journal.Recover();
+                            var result = operation(); if (recovered) result.Reasons.Insert(0, "interrupted installation recovered"); return result;
+                        }
+                    }
+                    catch (InstallInterruption) { throw; }
+                    catch (Exception ex)
+                    {
+                        if (!(ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)) throw;
+                        return new InstallResult { Outcome = ex is InvalidDataException ? InstallOutcome.RecordUnreadable : InstallOutcome.Failed, Reasons = { ex.Message } };
+                    }
+                    finally { _operationPaths = null; _journal = null; if (acquired) mutex.ReleaseMutex(); }
+                }
+            }
+        }
+
+        public InstallResult RecoverPending(string gameDir)
+        {
+            return Exclusive(gameDir, () => new InstallResult { Outcome = InstallOutcome.NothingToDo });
+        }
+
         private InstallResult Execute(string gameDir, InstallPlan plan, Payload payload, InstallResult res)
         {
             // Snapshot every path the plan touches so a failure can put the folder back exactly as it was.
@@ -321,6 +372,7 @@ namespace NyangTalk.Adapters.GameLink
                 {
                     if (rel == null || snapshot.ContainsKey(rel)) continue;
                     var full = Path.Combine(gameDir, rel);
+                    PathBoundary.Check(gameDir, full);
                     snapshot[rel] = File.Exists(full) ? File.ReadAllBytes(full) : null;
                 }
             var dirsBefore = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -329,6 +381,15 @@ namespace NyangTalk.Adapters.GameLink
                     if (Directory.Exists(d)) dirsBefore.Add(d);
             var createdBackups = new List<string>();
             var restoredBackups = new List<string>();
+            var after = snapshot.ToDictionary(kv => kv.Key, kv => kv.Value == null ? null : Payload.Hash(kv.Value), StringComparer.OrdinalIgnoreCase);
+            foreach (var action in plan.Actions)
+            {
+                if (action.Kind == InstallActionKind.Copy || action.Kind == InstallActionKind.BackupThenCopy) after[action.RelativePath] = Payload.Hash(payload.Bytes[action.RelativePath]);
+                else if (action.Kind == InstallActionKind.Delete) after[action.RelativePath] = null;
+                else if (action.Kind == InstallActionKind.Rename) { after[action.Target] = after[action.RelativePath]; after[action.RelativePath] = null; }
+                else if (action.Kind == InstallActionKind.RestoreBackup) after[action.RelativePath] = Payload.Hash(File.ReadAllBytes(Path.Combine(_backupRoot, action.Target)));
+            }
+            _journal.Begin(snapshot, after, dirsBefore);
             int index = 0;
             try
             {
@@ -336,51 +397,66 @@ namespace NyangTalk.Adapters.GameLink
                 {
                     if (index++ == FailBeforeAction) throw new IOException("simulated failure (test)");
                     var target = Path.Combine(gameDir, a.RelativePath);
+                    PathBoundary.Check(gameDir, target);
+                    _operationPaths.Protect(gameDir, Path.GetDirectoryName(target));
                     switch (a.Kind)
                     {
                         case InstallActionKind.BackupThenCopy:
                             var backup = Path.Combine(_backupRoot, InstallPlanner.BackupName(a.RelativePath));
+                            PathBoundary.Check(_backupRoot, backup);
                             Directory.CreateDirectory(Path.GetDirectoryName(backup));
-                            File.Copy(target, backup, true);
-                            createdBackups.Add(backup);
+                            _operationPaths.Protect(_backupRoot, Path.GetDirectoryName(backup));
+                            if (File.Exists(backup))
+                            { if (ModParking.Sha256(backup) != ModParking.Sha256(target)) throw new IOException("existing original backup kept: " + a.RelativePath); }
+                            else { File.Copy(target, backup, false); createdBackups.Add(backup); }
                             goto case InstallActionKind.Copy;
                         case InstallActionKind.Copy:
                             NoteCreatedDirs(gameDir, Path.GetDirectoryName(target), plan.NewRecord);
                             Directory.CreateDirectory(Path.GetDirectoryName(target));
-                            var tmp = target + ".nyangtalk-tmp";
-                            File.WriteAllBytes(tmp, payload.Bytes[a.RelativePath]);
-                            if (File.Exists(target)) File.Delete(target);
-                            File.Move(tmp, target);
+                            _operationPaths.Protect(gameDir, Path.GetDirectoryName(target));
+                            PathBoundary.Check(gameDir, target);
+                            AtomicFile.WriteAllBytes(target, payload.Bytes[a.RelativePath]);
                             break;
                         case InstallActionKind.Delete:
                             if (File.Exists(target)) File.Delete(target);
                             break;
                         case InstallActionKind.RestoreBackup:
                             var src = Path.Combine(_backupRoot, a.Target);
+                            PathBoundary.Check(_backupRoot, src);
+                            _operationPaths.Protect(_backupRoot, Path.GetDirectoryName(src));
                             if (!File.Exists(src)) throw new IOException("backup missing, original not restored: " + a.RelativePath);
-                            File.Copy(src, target, true);
+                            AtomicFile.WriteAllBytes(target, File.ReadAllBytes(src));
                             restoredBackups.Add(src);   // deleted only after everything succeeded
                             break;
                         case InstallActionKind.Rename:
+                            PathBoundary.Check(gameDir, Path.Combine(gameDir, a.Target));
                             File.Move(target, Path.Combine(gameDir, a.Target));
                             break;
                     }
                     res.Changed.Add(a.ToString());
+                    InstallJournal.Hit("action-" + index);
                 }
+                _operationPaths.ReleaseBelow(gameDir);
                 foreach (var d in plan.RemoveDirs)
                 {
                     var full = Path.Combine(gameDir, d);
                     if (Directory.Exists(full) && !Directory.EnumerateFileSystemEntries(full).Any()) Directory.Delete(full);
                 }
                 if (plan.NewRecord != null) SaveRecord(plan.NewRecord, gameDir);
+                InstallJournal.Hit("record");
+                _journal.Complete();
+                if (_journal.CleanupError != null) res.Reasons.Add("installation committed; recovery snapshot cleanup pending: " + _journal.CleanupError);
                 foreach (var b in restoredBackups) { try { File.Delete(b); } catch (IOException) { } }
                 res.Outcome = InstallOutcome.Done;
             }
             catch (Exception ex)
             {
+                if (ex is InstallInterruption) throw;
                 res.Outcome = ex is UnauthorizedAccessException ? InstallOutcome.NeedsElevation : InstallOutcome.Failed;
                 res.Reasons.Add(ex.Message);
+                _operationPaths.ReleaseBelow(gameDir);
                 res.RolledBack = Rollback(gameDir, snapshot, dirsBefore, createdBackups, res.Reasons);
+                if (res.RolledBack) _journal.Recover();
                 res.Changed.Clear();
                 if (!(ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException || ex is KeyNotFoundException)) throw;
             }
@@ -396,10 +472,11 @@ namespace NyangTalk.Adapters.GameLink
                 var full = Path.Combine(gameDir, kv.Key);
                 try
                 {
+                    PathBoundary.Check(gameDir, full);
                     var tmp = full + ".nyangtalk-tmp";
                     if (File.Exists(tmp)) File.Delete(tmp);
                     if (kv.Value == null) { if (File.Exists(full)) File.Delete(full); }
-                    else { Directory.CreateDirectory(Path.GetDirectoryName(full)); File.WriteAllBytes(full, kv.Value); }
+                    else { PathBoundary.Check(gameDir, full); Directory.CreateDirectory(Path.GetDirectoryName(full)); AtomicFile.WriteAllBytes(full, kv.Value); }
                 }
                 catch (Exception ex) { ok = false; reasons.Add("rollback failed for " + kv.Key + ": " + ex.Message); }
             }

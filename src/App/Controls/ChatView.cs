@@ -309,6 +309,13 @@ namespace NyangTalk.App.Controls
 
         public void ClearTextSelection() { _selKey = null; _selStart = _selEnd = -1; _dragging = false; Invalidate(); }
 
+        public void ReleaseSelection()
+        {
+            _selectedKey = _highlightKey = null;
+            _clicks = 0; _lastClick = DateTime.MinValue;
+            ClearTextSelection();
+        }
+
         private Part BodyPart(Row r) { return r == null ? null : r.Parts.FirstOrDefault(p => p.Kind == PartKind.Text && p.Lines != null); }
 
         private int CharAt(Row r, Part body, Point viewPoint)
@@ -331,7 +338,8 @@ namespace NyangTalk.App.Controls
                 _clicks = again ? _clicks + 1 : 1;
                 _lastClick = DateTime.UtcNow; _lastClickAt = p;
             }
-            if (row == null) { ClearTextSelection(); return; }
+            if (row == null) { if (button == MouseButtons.Left) ReleaseSelection(); return; }
+            if (button == MouseButtons.Left) ClearHighlight();
             if (button == MouseButtons.Left && part != null && part.Kind == PartKind.Button)
             {
                 var h = ActionClicked; if (h != null) h(part.Action, row);
@@ -353,7 +361,7 @@ namespace NyangTalk.App.Controls
                 }
                 else ClearTextSelection(); // clicking elsewhere releases the selection
             }
-            _selectedKey = row.Key;
+            _selectedKey = button == MouseButtons.Left && _selectedKey == row.Key && _selKey != row.Key ? null : row.Key;
             Invalidate();
             if (button == MouseButtons.Right || (part != null && (part.Kind == PartKind.Avatar || part.Kind == PartKind.Name) && button == MouseButtons.Left))
             {

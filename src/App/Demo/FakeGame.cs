@@ -10,7 +10,7 @@ namespace NyangTalk.App.Demo
     /// Fake game component for tests and the --demo mode: writes the exchange files the real plugin would write and
     /// answers send requests. Contains no game code or game data; names and texts are invented.
     /// </summary>
-    public sealed class FakeGame
+    public sealed partial class FakeGame
     {
         public const string ProducerVersion = Exchange.ComponentVersion;
         private readonly string _dir;
@@ -57,6 +57,10 @@ namespace NyangTalk.App.Demo
             var lobby = new Dictionary<string, object> { { "id", LobbyId }, { "name", LobbyName }, { "code", LobbyCode }, { "code_hidden", CodeHidden }, { "member_count", (long)Members.Count } };
             d["lobby"] = LobbyId == null ? null : lobby;
             d["can_send"] = CanSend;
+            d["lobby_command_version"] = (long)LobbyProtocol;
+            d["lobby_control_supported"] = LobbySupported;
+            d["can_join_lobby"] = LobbyProtocol > 0 && LobbySupported;
+            d["can_leave_lobby"] = LobbyProtocol > 0 && LobbySupported && LobbyId != null;
             d["char_limit"] = (long)CharLimit;
             d["error"] = null;
             var areas = new Dictionary<string, object>();
@@ -101,10 +105,14 @@ namespace NyangTalk.App.Demo
 
         public void Say(int memberIndex, string body, DateTime utc, string kind = "text", string emoteId = null)
         {
+            if (LobbyId == null) return;
             var m = Members[memberIndex];
             ChatEvents++;
             if (DropLines) return;
-            AppendRaw(MessageLine("g" + LobbyId + "-" + (++_seq), LobbyId, m[0], m[1], body, kind, emoteId, utc, m[2] == "me", null) + "\n");
+            var record = Json.Obj(Json.Parse(MessageLine("g" + LobbyId + "-" + (++_seq), LobbyId, m[0], m[1], body, kind, emoteId, utc, m[2] == "me", null)));
+            record["event_sequence"] = ChatEvents; record["game_session"] = GameSession;
+            record["record_sha256"] = Exchange.MessageChecksum(record);
+            AppendRaw(Json.Write(record) + "\n");
         }
 
         public void AppendRaw(string text)
@@ -120,6 +128,7 @@ namespace NyangTalk.App.Demo
         /// <summary>Handles outbox requests the way the plugin must: verify, then deliver (echo) or refuse.</summary>
         public void ProcessOutbox(DateTime nowUtc)
         {
+            ProcessLobbyCommands(nowUtc);
             var outbox = Path.Combine(_dir, Exchange.OutboxDir);
             if (!Directory.Exists(outbox)) return;
             var keyText = File.Exists(Path.Combine(_dir, Exchange.SessionKeyFile)) ? File.ReadAllText(Path.Combine(_dir, Exchange.SessionKeyFile)) : null;
@@ -130,13 +139,14 @@ namespace NyangTalk.App.Demo
                 var raw = File.ReadAllBytes(f);
                 File.Delete(f);
                 Dictionary<string, object> req;
-                var check = Exchange.Verify(raw, key, nowUtc, out req);
+                var check = Exchange.VerifyForGame(raw, key, nowUtc, GameSession, LobbyId, Path.GetFileNameWithoutExtension(f), _requests, out req);
                 if (check != Exchange.RequestCheck.Ok) { Refused.Add(Path.GetFileNameWithoutExtension(f) + ":" + check); continue; }
                 var id = Json.Str(req, "request_id");
                 var text = Json.Str(req, "text");
                 Processed.Add(id);
                 var res = Exchange.Header(Producer);
                 res["request_id"] = id;
+                res["game_session"] = GameSession;
                 if (RejectNext) { RejectNext = false; res["result"] = "rejected"; res["reason"] = "demo-reject"; }
                 else if (FilterResult != null) { res["result"] = "filtered"; res["reason"] = FilterResult; }
                 else
@@ -148,6 +158,8 @@ namespace NyangTalk.App.Demo
                 Write(Path.Combine(Exchange.ResultsDir, id + ".json"), Json.Write(res));
             }
         }
+
+        private readonly RequestLedger _requests = new RequestLedger();
 
         private static readonly string[] DemoLines = { "안녕하세요!", "오늘 상자 뭐 나왔어요?", "Meow Meow", "야옹 야옹", "にゃんにゃ～ん", "ㅋㅋㅋ", "좋아요, 진짜예요.", "첫 번째 줄입니다.\n이 문장은 둘째 줄입니다.", "잠깐 자리 비울게요" };
 

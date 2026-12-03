@@ -21,7 +21,7 @@ using LinkState = NyangTalk.Domain.GameLink.LinkState;
 namespace NyangTalk.App
 {
     /// <summary>Game link, automation and about sections of the settings window, and the startup game check.</summary>
-    public sealed class LinkServices
+    public sealed partial class LinkServices
     {
         private readonly AppHost _host;
         internal readonly MainForm _form;
@@ -120,6 +120,7 @@ namespace NyangTalk.App
 
         public void PickFolder(IWin32Window owner)
         {
+            if (Busy || _host.Lobby.Busy) return;
             using (var dlg = new FolderBrowserDialog { Description = _host.Prefs.L("link.locNotFound") })
             {
                 if (dlg.ShowDialog(owner) != DialogResult.OK) return;
@@ -228,6 +229,8 @@ namespace NyangTalk.App
                 bool ran; CheckReport report = null; string err = null; bool? typeLoad = false; List<string> drift = null;
                 try
                 {
+                    var recovery = Installer.RecoverPending(dir);
+                    if (recovery.Outcome == InstallOutcome.Failed || recovery.Outcome == InstallOutcome.RecordUnreadable) throw new IOException(string.Join("; ", recovery.Reasons));
                     ran = Check.Refresh(dir, DoorstopOverride(dir), null);
                     report = Check.LastReport;
                     typeLoad = Installer.IsDisabled(dir) ? (bool?)false : GameLinkService.LogHasTypeLoadProblem(dir);
@@ -256,6 +259,7 @@ namespace NyangTalk.App
                 if (ran)
                 {
                     Notice(fp, "rechecked", _host.Prefs.L("link.gameUpdated"));
+                    _host.Emotes.Clear();
                     // 50-SPEC 2장 / 70-SPEC 2.2: pictures belong to one game build; the component makes them again
                     foreach (var dir in new[] { Exchange.EmoteDir, Exchange.PortraitDir })
                     {
@@ -350,8 +354,9 @@ namespace NyangTalk.App
             // 80-SPEC 2장: separate switch and separate consent ("my points are spent, they get it")
             bool gifts = _host.Prefs.Settings.GetBool("auto.gifts") && AutomationConsented("auto.gifts") && connected && st.Lobby != null;
             bool want = own || gifts;
-            foreach (var row in _host.Exchange.ReadChestLog())
+            foreach (var row in _form.BackgroundIoEnabled ? _host.Chat.PreparedChestLog.ToList() : _host.Exchange.ReadChestLog())
                 Chest.Record(row.Member == null ? row.Kind : string.Format(_host.Prefs.L("auto.giftLog"), NameOf(row.Member)) + " · " + row.Kind, row.Called, row.Reason, row.TimeUtc);
+            if (_form.BackgroundIoEnabled) _host.Chat.PreparedChestLog.Clear();
             if (!want && !_permitOn) return;
             var kinds = new List<object>();
             var sel = _host.Prefs.Settings.Get("auto.chestTypes");
@@ -495,9 +500,10 @@ namespace NyangTalk.App
             page.Note(L("set.link.gameDir") + ": " + (GameDir ?? "—"), false);
 
             page.Heading(L("group.linkDaily"));
+            ConnectionSetupPage(page);
             var dailyResult = (Label)null;
             page.Buttons(
-                page.Button(L("link.relocate"), () => { Location.Search(RecheckReason.UserAsked); dailyResult.Text = L("link.relocateStarted"); page.SetNoteWarn(dailyResult, false); page.Relayout(); }, "tip.link.relocate"),
+                page.Button(L("link.relocate"), () => { if (Busy || _host.Lobby.Busy) return; Location.Search(RecheckReason.UserAsked); dailyResult.Text = L("link.relocateStarted"); page.SetNoteWarn(dailyResult, false); page.Relayout(); }, "tip.link.relocate"),
                 page.Button(L("link.chooseFolder"), () => PickFolder(_form), "tip.link.chooseFolder"),
                 page.Button(L("link.openSteam"), OpenInSteam, "tip.link.openSteam"),
                 page.Button(L("diag.copy"), () =>
@@ -515,15 +521,28 @@ namespace NyangTalk.App
             var manageResult = (Label)null;
             Action<Label, Func<string, InstallResult>> op = (target, f) =>
             {
+                if (Busy || _host.Lobby.Busy) return;
                 var dir = Location.ForFileOperation();   // 40-SPEC 5.2 condition 3
                 if (dir == null) { target.Text = L("link.locNotFound"); page.SetNoteWarn(target, true); page.Relayout(); return; }
-                var r = f(dir);
-                target.Text = Describe(r); page.SetNoteWarn(target, Failed(r)); page.Relayout();
+                if (!StartWork("work.installing", true, null)) return;
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    InstallResult r;
+                    try { r = f(dir); }
+                    catch (Exception ex) { r = new InstallResult { Outcome = InstallOutcome.Failed, Reasons = { ex.GetType().Name + ": " + ex.Message } }; }
+                    if (_form.IsDisposed || !_form.IsHandleCreated) return;
+                    _form.BeginInvoke((Action)(() => {
+                        string text = Failed(r) ? L("flow.installFailed") : Describe(r);
+                        _form.FinishWork(text, string.Join(Environment.NewLine, r.Reasons));
+                        if (!target.IsDisposed) { target.Text = text; page.SetNoteWarn(target, Failed(r)); page.Relayout(); }
+                    }));
+                });
             };
             var disabled = LinkDisabled();
             var toggle = page.Button(L(disabled == true ? "install.enable" : "install.disable"), null, disabled == true ? "tip.install.enable" : "tip.install.disable");
             toggle.Click += (s, e) =>
             {
+                if (Busy || _host.Lobby.Busy) return;
                 bool turnOn = LinkDisabled() == true;
                 op(manageResult, d => Installer.SetEnabled(d, turnOn));
                 var now = LinkDisabled();
@@ -531,11 +550,12 @@ namespace NyangTalk.App
                 page.Relayout();
             };
             toggle.Visible = disabled.HasValue;
-            page.Buttons(page.Button(L("install.reinstall"), () =>
+            var reinstall = page.Button(L("install.reinstall"), () =>
             {
-                manageResult.Text = L("install.working"); page.SetNoteWarn(manageResult, false); page.Relayout();
-                ReinstallAsync(Form.ActiveForm ?? _form, (text, failed) => { if (manageResult.IsDisposed) return; manageResult.Text = text; page.SetNoteWarn(manageResult, failed); page.Relayout(); });
-            }, "tip.install.reinstall"), toggle);
+                OpenConnectionSetup();
+            }, "tip.install.reinstall");
+            reinstall.Visible = false;
+            page.Buttons(reinstall, toggle);
             manageResult = page.Note("", false);
 
             // an earlier mod's BepInEx setup (40-SPEC 1.1·6장): move it out of the game folder and install fresh, or put it back
@@ -559,7 +579,7 @@ namespace NyangTalk.App
                 bool curKept = curHave && Installer.ForeignLoaderKept(curDir);
                 bool curForeign = false;
                 if (curHave) { try { curForeign = Parking.Foreign(curDir).Count > 0; } catch (InvalidDataException) { } }
-                park.Visible = curOthers.Count > 0 || curKept || curForeign;
+                park.Visible = false;
                 restore.Visible = Parking.HasParked;
                 var curDis = LinkDisabled();
                 toggle.Visible = curDis.HasValue;
@@ -587,7 +607,7 @@ namespace NyangTalk.App
                 RestoreAsync(Form.ActiveForm ?? _form, showDone);
             }, "tip.mods.restore");
             parkGo.Visible = false; restoreGo.Visible = false;
-            park.Visible = others.Count > 0 || kept || hasForeignFiles;
+            park.Visible = false;
             restore.Visible = Parking.HasParked;
             if (park.Visible || restore.Visible)
             {
@@ -605,12 +625,14 @@ namespace NyangTalk.App
             var removeResult = (Label)null;
             var remove = page.Button(L("install.uninstall"), () =>
             {
+                if (Busy || _host.Lobby.Busy) return;
                 if (MessageBox.Show((IWin32Window)Form.ActiveForm ?? _form, L("install.uninstallConfirm"), L("install.uninstall"), MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.OK)
                     op(removeResult, d => { var res = Installer.Uninstall(d); RefreshInstallState(d); return res; });
             }, "tip.install.uninstall");
             remove.Tag = "warn";
             page.Buttons(remove);
             removeResult = page.Note("", false);
+            page.Watch(toggle, () => { toggle.Enabled = remove.Enabled = restore.Enabled = restoreGo.Enabled = !Busy && !_host.Lobby.Busy; var off = LinkDisabled(); if (off.HasValue) toggle.Text = L(off == true ? "install.enable" : "install.disable"); });
         }
 
         // ---------------------------------------------------------------- 40-SPEC 6장: reinstall with game restart
@@ -631,18 +653,20 @@ namespace NyangTalk.App
         /// </summary>
         public void ReinstallAsync(IWin32Window owner, Action<string, bool> done)
         {
+            if (Busy) { done(L("work.busy"), true); return; }
             var dir = Location.ForFileOperation();   // 40-SPEC 5.2 condition 3
             if (dir == null) { LastReinstall = new ReinstallReport { Outcome = ReinstallOutcome.Failed, Why = "no-game-folder" }; done(L("link.locNotFound"), true); return; }
             bool running = Game.IsRunning;
             if (running && !ConfirmRestart(owner)) { LastReinstall = new ReinstallReport { Outcome = ReinstallOutcome.Cancelled }; done(L("install.cancelled"), false); return; }
-            var flow = new ReinstallFlow { Game = Game, Install = d => Installer.Install(d, LoadPayload()), ConfirmRestart = () => true };
+            if (!StartWork("work.installing", true, done)) return;
+            var flow = new ReinstallFlow { Game = Game, Install = d => Installer.Install(d, LoadPayload()), ConfirmRestart = () => true, Report = _form.Work.Report };
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 ReinstallReport r;
                 try { r = flow.Run(dir); }
                 catch (Exception ex) { r = new ReinstallReport { Outcome = ReinstallOutcome.Failed, Why = ex.GetType().Name + ": " + ex.Message }; }
                 if (_form.IsDisposed || !_form.IsHandleCreated) return;
-                try { _form.BeginInvoke((Action)(() => { LastReinstall = r; RefreshInstallState(dir); done(ReinstallText(r), IsFailure(r)); })); }
+                try { _form.BeginInvoke((Action)(() => { LastReinstall = r; RefreshInstallState(dir); var text = ReinstallText(r); FinishFileWork(text, r); done(text, IsFailure(r)); })); }
                 catch (InvalidOperationException) { }
             });
         }
@@ -713,7 +737,8 @@ namespace NyangTalk.App
         /// <summary>The last install was refused because of other mods (the line then offers to move them).</summary>
         public bool ForeignModsBlocked;
         /// <summary>A flow (install, move, restore) is running; the update restart waits for it.</summary>
-        public bool Busy;
+        private bool _legacyBusy;
+        public bool Busy { get { return _legacyBusy || _form.Work.Active; } set { _legacyBusy = value; } }
         private DateTime _confirmUntil = DateTime.MinValue;
         private bool _gameRunningCache;
         private DateTime _gameRunningAt = DateTime.MinValue;
@@ -729,6 +754,7 @@ namespace NyangTalk.App
         /// <summary>Called every tick: puts the connection and update states on the notice line.</summary>
         public void UpdateNotices()
         {
+            if (_reconnectReading) return;
             var state = _host.Chat.Link;
             // a "다시 연결" result is a snapshot: once the link changes it would say the opposite, so it gives way at once —
             // but only while that result is what holds the line (a later Park question or install result keeps its time)
@@ -738,7 +764,9 @@ namespace NyangTalk.App
             if (UtcNow() < _confirmUntil) { UpdateCheckTick(); UpdateUpdateNotice(); UpdateHealthNotice(); return; }   // the line is asking; leave it for a minute
             var kind = CurrentConnectionAction(state);
             bool loaderNote = LoaderNotLoaded && state != LinkState.Connected;   // said even when no button can help
-            if (kind == NoticeActionKind.None && !loaderNote) _form.Notices.Clear(NoticeKind.Connection);
+            if (state == LinkState.Connected && _host.Chat.Status != null && _host.Chat.Status.NeedsSendUpdate)
+                _form.Notices.Set(new NoticeEntry { Key = "link:send-component-update", Kind = NoticeKind.Connection, Text = L("send.componentUpdate"), ActionText = Busy ? null : L("flow.setup"), Action = Busy ? null : (Action)OpenConnectionSetup });
+            else if (kind == NoticeActionKind.None && !loaderNote) _form.Notices.Clear(NoticeKind.Connection);
             else
             {
                 var text = ConnectionText(kind, state);
@@ -765,6 +793,7 @@ namespace NyangTalk.App
         }
 
         private bool _healthLogged;
+        private bool _reconnectReading;
         private string _healthRetriedKey;
         private DateTime _healthRetriedAt;
         private LinkState? _reconnectResultLink;
@@ -784,8 +813,20 @@ namespace NyangTalk.App
         /// </summary>
         public void Reconnect()
         {
+            if (Busy) return;
             bool wasWarning = _host.Chat.Receive.Warning;
-            bool read = _form.ReadGameAgain();
+            if (_form.BackgroundIoEnabled)
+            {
+                _reconnectReading = true;
+                _form.Notices.Set(new NoticeEntry { Key = "reconnect-reading", Kind = NoticeKind.Connection, Text = L("reconnect.reading") });
+                _form.ReadGameAgainAsync(read => ReconnectCompleted(wasWarning, read)); return;
+            }
+            ReconnectCompleted(wasWarning, _form.ReadGameAgain());
+        }
+
+        private void ReconnectCompleted(bool wasWarning, bool read)
+        {
+            _reconnectReading = false;
             _healthLogged = false;
             if (wasWarning && read) { _healthRetriedKey = HealthKey(); _healthRetriedAt = UtcNow(); }
             if (!_host.Chat.Receive.Warning) _form.Notices.Clear(NoticeKind.Health);
@@ -839,15 +880,9 @@ namespace NyangTalk.App
             };
             switch (kind)
             {
-                case NoticeActionKind.Install: case NoticeActionKind.ReinstallRestart: Busy = true; ReinstallAsync(owner, done); break;
+                case NoticeActionKind.Install: case NoticeActionKind.ReinstallRestart: OpenConnectionSetup(); break;
                 case NoticeActionKind.Park:
-                    _confirmUntil = UtcNow() + TimeSpan.FromSeconds(60);
-                    _form.Notices.Set(new NoticeEntry
-                    {
-                        Key = "confirm-park:" + UtcNow().Ticks, Kind = NoticeKind.Connection,
-                        Text = L("mods.parkConfirm") + (GameRunningCached() ? " " + L("mods.gameWillRestart") : ""), ActionText = L("mods.parkGo"),
-                        Action = () => { _confirmUntil = DateTime.MinValue; Busy = true; ParkAndInstallAsync(owner, done); }
-                    });
+                    OpenConnectionSetup();
                     break;
                 case NoticeActionKind.OpenSteam:
                     string why;
@@ -870,8 +905,10 @@ namespace NyangTalk.App
         private void UpdateCheckTick()
         {
             if (Schedule == null) Schedule = new UpdateSchedule(UtcNow());
-            if (_checking || !Schedule.Due(UtcNow())) return;
+            if (Busy || _checking || !Schedule.Due(UtcNow())) return;
+            if (!_form.Work.Begin("work.checkingUpdate", false, true)) return;
             _checking = true;
+            _form.RefreshWorkStatus();
             RunInBackground(() =>
             {
                 try
@@ -879,9 +916,9 @@ namespace NyangTalk.App
                     RunUpdateCheck();
                 }
                 catch (Exception ex) { _host.AddLog("update: " + ex.GetType().Name + ": " + ex.Message); }
-                Action apply = () => { _checking = false; UpdateUpdateNotice(); };
-                try { if (!_form.IsDisposed && _form.IsHandleCreated) _form.BeginInvoke(apply); else apply(); }
-                catch (InvalidOperationException) { _checking = false; }
+                Action apply = () => { _checking = false; _form.FinishWork(LastUpdateText ?? L("work.cancelled"), LastUpdateDetails); UpdateUpdateNotice(); };
+                try { if (!_form.IsDisposed && _form.IsHandleCreated) _form.BeginInvoke(apply); else { _checking = false; _form.Work.End(); } }
+                catch (InvalidOperationException) { _checking = false; _form.Work.End(); }
             });
         }
 
@@ -891,6 +928,7 @@ namespace NyangTalk.App
             if (_form.Input.Text.Trim().Length > 0) return "update.defer.draft";
             if (_host.Chat.Outbox.Pending.Any(m => m.State == NyangTalk.Domain.Sending.OutgoingState.Sending)) return "update.defer.sending";
             if (Busy) return "update.defer.install";
+            if (_host.Lobby.Busy) return "update.defer.lobby";
             return null;
         }
 
@@ -974,6 +1012,8 @@ namespace NyangTalk.App
             {
                 if (parked != null) _host.AddLog("park: " + parked.Outcome + " moved=" + parked.Moved.Count + (parked.Why == null ? "" : " " + parked.Why));
                 if (parked != null && parked.Outcome == ParkOutcome.Failed) return string.Format(L("mods.failed"), parked.Moved.Count, parked.Why ?? "?") + (parked.Folder != null ? " " + string.Format(L("mods.keptAt"), parked.Folder) : "");
+                if (r.Install != null && r.Install.Block == PlanBlock.ForeignLoader && parked != null)
+                    return string.Format(L("mods.remainingAfterMove"), string.Join(", ", r.Install.Reasons));
                 if (IsFailure(r)) return ReinstallText(r) + (parked != null && parked.Moved.Count > 0 ? " " + L("mods.stillParked") : "");
                 KeptSetupProblem = false; ForeignModsBlocked = false;
                 return (parked != null && parked.Moved.Count > 0 ? string.Format(L("mods.parkedInstalled"), parked.Moved.Count) : L("mods.noFilesInstalled"))
@@ -989,6 +1029,7 @@ namespace NyangTalk.App
             ParkResult back = null;
             RunFlow(dir, d =>
             {
+                _form.Work.Report("work.restoring");
                 var u = Installer.Uninstall(d);
                 if (u.Outcome != InstallOutcome.Done && u.Outcome != InstallOutcome.NothingToDo) return u;
                 back = Parking.RestoreAll(d);
@@ -996,6 +1037,7 @@ namespace NyangTalk.App
             }, r =>
             {
                 if (back != null) _host.AddLog("restore: " + back.Outcome + " moved=" + back.Moved.Count + " " + back.Why + " " + string.Join(", ", back.Skipped));
+                if (IsFailure(r)) return r.Outcome == ReinstallOutcome.GameDidNotClose ? L("flow.closeGameFailed") : r.Outcome == ReinstallOutcome.RelaunchFailed ? L("flow.openGameFailed") : L("flow.restoreFailed");
                 if (back == null) return ReinstallText(r);   // the connector could not be removed
                 if (back.Outcome != ParkOutcome.Done && back.Outcome != ParkOutcome.NothingToPark)
                     return string.Format(L("mods.restoreFailed"), back.Moved.Count, back.Why ?? string.Join(", ", back.Skipped.Take(3)) + (back.Skipped.Count > 3 ? " …" : "")) + (back.Folder != null ? " " + string.Format(L("mods.keptAt"), back.Folder) : "");
@@ -1004,9 +1046,10 @@ namespace NyangTalk.App
         }
 
         /// <summary>Runs a close-game → work → relaunch flow on a worker thread (no second question) and reports back on the UI thread.</summary>
-        private void RunFlow(string dir, Func<string, InstallResult> work, Func<ReinstallReport, string> text, Action<string, bool> done)
+        private void RunFlow(string dir, Func<string, InstallResult> work, Func<ReinstallReport, string> text, Action<string, bool> done, Func<bool> consent = null)
         {
-            var flow = new ReinstallFlow { Game = Game, Install = work, ConfirmRestart = () => true };
+            if (!StartWork("work.installing", true, done)) return;
+            var flow = new ReinstallFlow { Game = Game, Install = work, ConfirmRestart = consent ?? (() => true), Report = _form.Work.Report };
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 ReinstallReport r;
@@ -1021,6 +1064,7 @@ namespace NyangTalk.App
                         RefreshInstallState(dir);
                         string t;
                         try { t = text(r); } catch (Exception ex) { t = ex.Message; }
+                        FinishFileWork(t, r);
                         done(t, IsFailure(r) || t.StartsWith(L("mods.failedPrefix")));
                     }));
                 }
@@ -1079,6 +1123,13 @@ namespace NyangTalk.App
         private void AutoPage(SettingsPage page)
         {
             page.Note(L("auto.risk"), true);            // fixed notice instead of a pop-up (2026-11-20 user decision)
+            var state = _host.Chat.Status;
+            bool unsupported = !_host.Chat.Areas.IsAvailable(FeatureArea.Chest) || (state != null && (state.ChestState == "unsupported" || state.ChestReason == "unverified-build"));
+            if (unsupported)
+            {
+                page.Note(L(LastCheckedStatus == UpdateStatus.NoUpdate ? "flow.supportWait" : "flow.supportNeeded"), true);
+                if (LastCheckedStatus != UpdateStatus.NoUpdate) page.Buttons(page.Button(L("flow.checkUpdate"), () => _form.OpenSettings("about"), null));
+            }
             page.Group("auto", "group.myChest");
             page.Note(L("auto.giftsNotice"), true);
             page.Group("auto", "group.gifts");
@@ -1091,7 +1142,8 @@ namespace NyangTalk.App
         // ---------------------------------------------------------------- updates (20-SPEC 2장, 4장)
 
         public UpdateSource UpdateSource;
-        public string LastUpdateText, LastUpdateBand;
+        public string LastUpdateText, LastUpdateBand, LastUpdateDetails;
+        public UpdateStatus? LastCheckedStatus;
         /// <summary>Network and keys of the update check; replaced in checks so they never depend on the network or the app's key.</summary>
         public IHttp UpdateHttp = new RealHttp();
         public IList<byte[]> UpdateKeys = AppHost.UpdateKeys;
@@ -1107,7 +1159,7 @@ namespace NyangTalk.App
             catch (Exception ex)   // never an unhandled exception on the worker thread; never "최신" after a failure
             {
                 _host.AddLog("update: " + ex.GetType().Name + ": " + ex.Message);
-                LastUpdateBand = null;
+                LastUpdateBand = ReadyVersion == null ? null : string.Format(L("update.readyLine"), ReadyVersion);
                 LastUpdateText = string.Format(L("update.failed"), _host.Clock.UtcNow.ToLocalTime().ToString("HH:mm"));
                 return null;
             }
@@ -1117,6 +1169,9 @@ namespace NyangTalk.App
         {
             var src = UpdateSource ?? (UpdateSource = UpdateSource.Resolve(_host.DataRoot));
             var svc = new UpdateService(UpdateHttp, _host.Docs, AppHost.Version, UpdateKeys, _host.DataRoot);
+            ConfigureUpdateWork(svc);
+            svc.Report = _host.AddLog;
+            svc.UtcNow = () => _host.Clock.UtcNow;
             var channel = _host.Prefs.Settings.Get("update.channel");
             svc.InfoUrl = src.InfoUrl(channel);
             svc.Channel = channel;
@@ -1126,6 +1181,7 @@ namespace NyangTalk.App
             try { r = svc.Check(now); }
             catch (Exception ex) { _host.AddLog("update: " + ex.GetType().Name + ": " + ex.Message); r = new UpdateCheck { Status = UpdateStatus.CheckFailed }; }
             var when = now.ToLocalTime().ToString("HH:mm");
+            LastCheckedStatus = r.Status; LastUpdateDetails = r.Detail;
             LastUpdateBand = null;
             if (r.Status != UpdateStatus.NoUpdate && r.Status != UpdateStatus.UpdateAvailable)
                 _host.AddLog("update: " + r.Status + (r.Detail != null ? " " + r.Detail : "") + " (" + svc.InfoUrl + ")");   // the reason goes into 진단 내용
@@ -1137,10 +1193,16 @@ namespace NyangTalk.App
                     LastUpdateText = string.Format(L("update.checkedAt"), when);
                     LastUpdateBand = string.Format(L("update.available"), r.Info == null ? "?" : r.Info.Version.ToString()); break;
                 case UpdateStatus.BadSignature: LastUpdateText = L("update.badSignature") + " · " + when; break;
-                case UpdateStatus.Refused: case UpdateStatus.BadInfo: case UpdateStatus.StateNotSaved:
-                    LastUpdateText = string.Format(L("update.refused"), r.Detail ?? r.Status.ToString()) + " · " + when; break;
+                case UpdateStatus.Cancelled: LastUpdateText = L("work.cancelled"); break;
+                case UpdateStatus.MetadataExpired: LastUpdateText = L("update.metadataExpired"); break;
+                case UpdateStatus.ClockInvalid: LastUpdateText = L("update.clockInvalid"); break;
+                case UpdateStatus.StateNotSaved: LastUpdateText = L("flow.updateStateFailed"); break;
+                case UpdateStatus.Refused: case UpdateStatus.BadInfo:
+                    LastUpdateText = L("flow.updateRefused") + " · " + when; LastUpdateDetails = r.Detail ?? r.Status.ToString(); break;
                 default: LastUpdateText = string.Format(L("update.failed"), when); break;   // 첫 릴리스 전에도 여기: "최신"이라고 말하지 않음
             }
+            if (ReadyVersion != null && r.Status != UpdateStatus.UpdateAvailable && r.Status != UpdateStatus.ManualOnly)
+                LastUpdateBand = string.Format(L("update.readyLine"), ReadyVersion);
             _lastCheck = r;
             if (r.Status == UpdateStatus.UpdateAvailable && r.Info != null)
             {
@@ -1166,6 +1228,7 @@ namespace NyangTalk.App
             }
             if (!CanDownloadUpdate) return new UpdateCheck { Status = UpdateStatus.Refused, Detail = "no verified update available" };
             LastUpdateText = L("update.downloading");
+            ConfigureUpdateWork(_lastService);
             UpdateCheck result;
             try { result = _lastService.Download(_lastCheck); }
             catch (Exception ex)
@@ -1182,8 +1245,9 @@ namespace NyangTalk.App
             else
             {
                 _host.AddLog("update download: " + result.Status + " " + (result.Detail ?? ""));
-                LastUpdateText = L("update.downloadFailed");
+                LastUpdateText = L(result.Status == UpdateStatus.Cancelled ? "work.cancelled" : result.Status == UpdateStatus.StageFailed ? "flow.stageFailed" : "update.downloadFailed");
             }
+            LastUpdateDetails = result.Detail;
             return result;
         }
 
@@ -1200,7 +1264,7 @@ namespace NyangTalk.App
             var restart = page.Button(L("update.restartNow"), () => { if (RestartBlock() == null) { if (Restart != null) Restart(); else RestartNow(); } }, null);
             Action sync = () =>
             {
-                check.Enabled = true; download.Enabled = CanDownloadUpdate;
+                check.Enabled = !Busy; download.Enabled = !Busy && CanDownloadUpdate;
                 restart.Enabled = ReadyVersion != null && RestartBlock() == null;
                 result.Text = LastUpdateText ?? ""; band.Text = LastUpdateBand ?? "";
                 if (ReadyVersion != null && RestartBlock() != null) result.Text += " · " + L(RestartBlock());
@@ -1208,11 +1272,18 @@ namespace NyangTalk.App
             };
             Action<Action, string> run = (work, progress) =>
             {
+                if (Busy || !_form.Work.Begin("work.checkingUpdate", false, true)) return;
+                _checking = true; _form.RefreshWorkStatus();
                 check.Enabled = download.Enabled = restart.Enabled = false;
                 result.Text = progress; page.Relayout();
                 RunInBackground(() =>
                 {
-                    work();
+                    try { work(); }
+                    catch (Exception ex) { _host.AddLog("update worker: " + ex); LastUpdateText = L("update.downloadFailed"); LastUpdateDetails = ex.GetType().Name + ": " + ex.Message; }
+                    _checking = false;
+                    Action finish = () => _form.FinishWork(LastUpdateText ?? L("work.cancelled"), LastUpdateDetails);
+                    try { if (_form.IsHandleCreated && !_form.IsDisposed) _form.BeginInvoke(finish); else _form.Work.End(); }
+                    catch (InvalidOperationException) { _form.Work.End(); }
                     if (check.IsDisposed) return;
                     if (!check.IsHandleCreated) return;
                     try
@@ -1226,6 +1297,10 @@ namespace NyangTalk.App
             download.Click += (s, e) => run(() => DownloadAvailableUpdate(), L("update.downloading"));
             page.Buttons(check, download, restart);
             result = page.Note(LastUpdateText ?? "", false);
+            bool watchedBusy = false;
+            page.Watch(check, () => { if (_form.Work.Active) { watchedBusy = true; if (result.Text != _form.WorkText) { result.Text = _form.WorkText; page.Relayout(); } check.Enabled = download.Enabled = restart.Enabled = false; } else if (watchedBusy) { watchedBusy = false; sync(); } });
+            var updateDetails = page.Button(L("flow.details"), () => _form.ShowDetails(LastUpdateDetails), null);
+            page.Watch(updateDetails, () => { updateDetails.Visible = !string.IsNullOrEmpty(LastUpdateDetails); });
             sync();
             page.Group("about", "group.updates");
             var link = new LinkLabel { Text = string.Format(L("update.source"), UpdateSource.DisplayName), AutoSize = false, UseMnemonic = false };
@@ -1264,8 +1339,10 @@ namespace NyangTalk.App
             }
         }
 
+        public Func<Payload> PayloadSource;
         public Payload LoadPayload()
         {
+            if (PayloadSource != null) return PayloadSource();
             return Payload.Load(typeof(LinkServices).Assembly, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "payload"), GameLinkVersion);
         }
 

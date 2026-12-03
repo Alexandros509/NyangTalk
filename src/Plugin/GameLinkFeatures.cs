@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Threading;
 using NyangTalk.Shared;
 using UnityEngine;
 
@@ -399,7 +400,7 @@ namespace NyangTalk.GameLink
         {
             var p = Path.Combine(_dir, Exchange.PermitFile);
             byte[] bytes;
-            try { bytes = ExchangeFiles.ReadAllBytes(p); }
+            try { if (!ExchangeFiles.TryReadAllBytes(p, out bytes)) { DiagPermitBusy(); return null; } }
             catch (FileNotFoundException) { return null; }
             object o;
             if (!Json.TryParse(Encoding.UTF8.GetString(bytes), out o)) return null;
@@ -421,6 +422,9 @@ namespace NyangTalk.GameLink
         private void ChestTick()
         {
             if (!_c.Areas.ContainsKey("Chest") || !_c.Areas["Chest"]) { _chest.State = "unsupported"; return; }
+            lock (_automationLock)
+                if (_automationValidation == null || !_automationValidation.Supported)
+                { _chest.State = "unsupported"; _chest.Reason = "unverified-build"; return; }
             var shops = new List<IChestShop>();
             foreach (var id in new[] { "shop.normal", "shop.emote" })
             {
@@ -440,6 +444,39 @@ namespace NyangTalk.GameLink
                 var bytes = new UTF8Encoding(false).GetBytes(line);
                 using (var fs = new FileStream(Path.Combine(_dir, Exchange.ChestLogFile), FileMode.Append, FileAccess.Write, FileShare.ReadWrite)) fs.Write(bytes, 0, bytes.Length);
             }
+        }
+
+        private DateTime _nextPermitReport;
+        private void DiagPermitBusy()
+        {
+            var now = DateTime.UtcNow;
+            if (now < _nextPermitReport) return;
+            _nextPermitReport = now.AddSeconds(30);
+            Diag("permit-read transient-unavailable; attempt=1 wait-ms=0; automation paused for this tick");
+        }
+
+        private readonly object _automationLock = new object();
+        private AutomationValidation _automationValidation;
+        private int _automationGeneration;
+        private ContractFile _automationContract;
+        private void StartAutomationValidation(ContractFile contract)
+        {
+            _automationContract = contract;
+            int generation; lock (_automationLock) generation = ++_automationGeneration;
+            var game = Path.GetDirectoryName(UnityEngine.Application.dataPath);
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                AutomationValidation result;
+                try { result = AutomationValidation.Check(game, contract.AutomationProfiles); }
+                catch (Exception ex) { Diag("automation validation failed: " + ex.GetType().Name); return; }
+                lock (_automationLock)
+                {
+                    if (generation != _automationGeneration) { result.Dispose(); return; }
+                    if (_automationValidation != null) _automationValidation.Dispose();
+                    _automationValidation = result;
+                }
+                Diag("automation profile supported=" + result.Supported + " reason=" + result.Reason);
+            });
         }
     }
 }

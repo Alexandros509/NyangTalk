@@ -19,6 +19,12 @@ namespace NyangTalk.Application
         public bool Ready;
         public LobbyInfo Lobby;        // null when not in a lobby
         public bool CanSend;
+        public int SendRequestVersion = 2;
+        public bool NeedsSendUpdate;
+        public int LobbyCommandVersion;
+        public bool CanJoinLobby, CanLeaveLobby;
+        public bool LobbyControlSupported;
+        public string LobbyOperationId, LobbyOperationPhase;
         public int CharLimit;          // 0 = unknown
         public string Error;
         public string MySteamId;
@@ -30,6 +36,7 @@ namespace NyangTalk.Application
         public string ChestReason;
         /// <summary>Chat events the component's hook received in this game run (95-SPEC 2.4); null when not reported.</summary>
         public long? ChatEvents;
+        public long? RoomEvents;
     }
 
     public sealed class EmoteInfo { public string File; public string Name; public bool GivenUp; }
@@ -75,6 +82,11 @@ namespace NyangTalk.Application
         List<ChestLogRow> ReadChestLog();
     }
 
+    public interface IContextualGameExchange
+    {
+        void WriteSendRequest(string requestId, string lobbyId, string text, DateTime nowUtc, string gameSession);
+    }
+
     public sealed class RoomSummary
     {
         public string LobbyId;
@@ -103,6 +115,12 @@ namespace NyangTalk.Application
         void DeleteRoom(string lobbyId);
         int Cleanup(DateTime nowUtc, int retentionDays);
         List<SearchHit> SearchAll(string query, int max);
+    }
+
+    /// <summary>Durable ID receipts are the history records themselves; replay after a crash is idempotent.</summary>
+    public interface IReceiptHistory
+    {
+        List<ChatMessage> AppendNew(string lobbyId, string lobbyName, IList<ChatMessage> messages);
     }
 
     /// <summary>Small JSON documents in the app data folder (settings, aliases, colours, send log, consent...).</summary>

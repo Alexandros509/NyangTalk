@@ -442,6 +442,12 @@ namespace NyangTalk.App
 
         private string L(string k) { return _form.L(k); }
         public HoverTips Tips { get { return _form.Tips; } }
+        public void Watch(Control anchor, Action refresh)
+        {
+            var timer = new System.Windows.Forms.Timer { Interval = 200 };
+            timer.Tick += (s, e) => { if (!anchor.IsDisposed) refresh(); };
+            anchor.Disposed += (s, e) => timer.Dispose(); timer.Start();
+        }
         private Settings S { get { return _form.Prefs.Settings; } }
 
         private T Add<T>(T c) where T : Control

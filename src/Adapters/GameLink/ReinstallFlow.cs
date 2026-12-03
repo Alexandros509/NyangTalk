@@ -34,6 +34,7 @@ namespace NyangTalk.Adapters.GameLink
     /// </summary>
     public sealed class ReinstallFlow
     {
+        public Action<string> Report = stage => { };
         public IGameControl Game;
         public Func<string, InstallResult> Install;          // game folder → result
         public Func<bool> ConfirmRestart = () => false;      // the one question when the game is running
@@ -46,15 +47,16 @@ namespace NyangTalk.Adapters.GameLink
             if (wasRunning)
             {
                 if (!ConfirmRestart()) { rep.Outcome = ReinstallOutcome.Cancelled; return rep; }
+                Report("work.closingGame");
                 string why;
                 if (!Game.RequestClose(CloseWait, out why)) { rep.Outcome = ReinstallOutcome.GameDidNotClose; rep.Why = why; return rep; }
                 rep.GameClosed = true;
             }
-            rep.Install = Install(gameDir);
+            Report("work.installing"); rep.Install = Install(gameDir);
             if (rep.Install.Outcome == InstallOutcome.NeedsElevation)
             {
                 string why;
-                rep.Elevated = true;
+                rep.Elevated = true; Report("work.permission");
                 if (!Game.InstallElevated(gameDir, out why)) { rep.Outcome = ReinstallOutcome.Failed; rep.Why = why; return rep; }
                 // do not trust the helper's exit code alone: the same check again must now find the files in place
                 var check = Install(gameDir);
@@ -65,7 +67,7 @@ namespace NyangTalk.Adapters.GameLink
             rep.Outcome = rep.Install.Outcome == InstallOutcome.Done ? ReinstallOutcome.Done : ReinstallOutcome.NothingToDo;
             if (wasRunning)
             {
-                string why;
+                string why; Report("work.openingGame");
                 rep.Outcome = Game.LaunchViaSteam(out why) ? ReinstallOutcome.Relaunched : ReinstallOutcome.RelaunchFailed;
                 rep.Why = why;
             }

@@ -55,7 +55,7 @@ namespace NyangTalk.Domain.Preferences
             T("send.hint", "Enter 전송 · Shift+Enter 줄바꿈", "Enter to send · Shift+Enter for a new line", "Enterで送信 · Shift+Enterで改行");
             T("send.counter", "{0}/{1}", "{0}/{1}", "{0}/{1}");
             T("send.sending", "보내는 중", "Sending", "送信中");
-            T("send.delivered", "게임에 전달됨", "Delivered to the game", "ゲームに送信済み");
+            T("send.delivered", "게임 전송 확인 · 수신 대기", "Game send observed · waiting for echo", "ゲーム送信を確認・受信待ち");
             T("send.unconfirmed", "확인 못 함", "Not confirmed", "未確認");
             T("send.rejected", "보내지 못했어요: {0}", "Not sent: {0}", "送信できませんでした: {0}");
             T("send.failed", "보내지 못했어요", "Could not send", "送信できませんでした");
@@ -335,7 +335,22 @@ namespace NyangTalk.Domain.Preferences
             T("header.btn.reconnect", "다시 연결", "Reconnect", "再接続");
             T("header.btn.settings", "설정", "Settings", "設定");
             T("header.btn.more", "…", "…", "…");
+            T("history.checkpointFailed", "대화는 저장했지만 읽은 위치를 저장하지 못했어요. 다음 실행에서 중복을 확인해 복구해요.", "Chat was saved, but the read position could not be saved. It will be recovered with duplicate checks.", "会話は保存しましたが読込位置を保存できませんでした。重複を確認して復旧します。");
+            T("history.damaged", "읽을 수 없는 대화 기록을 발견해 별도 보관했어요. 정상 대화는 계속 받을 수 있어요.", "Unreadable chat records were quarantined. Valid messages can still arrive.", "読めない会話記録を別に保管しました。正常なメッセージは引き続き受信できます。");
+            T("receive.subscription", "게임은 응답하지만 대화 수신 연결을 준비 중이에요.", "The game is responding, but chat reception is being reconnected.", "ゲームは応答していますが、会話の受信を再接続中です。");
+            T("auto.reason.unverified-build", "현재 게임 파일 조합은 자동 기능을 지원하지 않아 멈췄어요. 지원 업데이트가 필요해요.", "Automation is paused because this game file set is unsupported. A support update is required.", "現在のゲームファイルの組み合わせは自動機能に未対応のため停止しました。対応する更新が必要です。");
+            T("update.metadataExpired", "업데이트 정보의 유효기간이 지났어요. 나중에 다시 확인해 주세요. 현재 앱은 계속 사용할 수 있어요.", "Update metadata expired. Try again later; the current app remains usable.", "更新情報の有効期限が切れました。後で再確認してください。現在のアプリは引き続き使えます。");
+            T("update.clockInvalid", "PC 날짜와 시간을 확인한 뒤 업데이트를 다시 확인해 주세요.", "Check your PC date and time, then check for updates again.", "PCの日付と時刻を確認し、更新を再確認してください。");
+            T("send.contextChanged", "게임이나 로비가 바뀌어 전송을 취소했어요. 현재 로비에서 다시 보내 주세요.", "The game or lobby changed. Send again in the current lobby.", "ゲームまたはロビーが変わったため送信を中止しました。現在のロビーで再送してください。");
+            T("send.requestExpired", "전송 대기 시간이 지났어요. 원문을 확인한 뒤 다시 보내 주세요.", "The queued request expired. Check the original before sending again.", "送信の待機時間を過ぎました。原文を確認して再送してください。");
+            T("send.componentUpdate", "연결 구성요소를 갱신하고 게임을 다시 실행해 주세요.", "Update the connector and restart the game.", "接続コンポーネントを更新してゲームを再起動してください。");
+            T("send.localWriteFailed", "이 PC에서 전송 요청을 저장하지 못했어요. 원문은 송신함에 남겨 뒀어요.", "Could not save the send request on this PC. The original remains in the outbox.", "このPCで送信要求を保存できませんでした。原文は送信待ち一覧に残しています。");
+            T("send.nativeNotSent", "게임이 전송을 시작하지 않았어요. 연결과 게임 채팅 설정을 확인해 주세요.", "The game did not start sending. Check the connection and game chat settings.", "ゲームが送信を開始しませんでした。接続とゲームのチャット設定を確認してください。");
+            T("mods.remainingAfterMove", "옮긴 뒤에도 다음 항목이 남아 설치를 멈췄어요: {0}. 보관한 파일은 그대로 유지돼요.", "Installation stopped because these items remain after moving: {0}. Archived files are preserved.", "移動後も次の項目が残っているためインストールを止めました: {0}。保管したファイルは維持されています。");
+            T("reconnect.reading", "게임 연결을 다시 확인하고 있어요…", "Checking the game connection…", "ゲームの接続を確認しています…");
+            T("auto.permitWriteFailed", "자동 기능 허가를 저장하지 못했어요. 자동 기능은 멈추지만 대화 수신은 계속해요.", "Could not save automation permission. Automation pauses while chat reception continues.", "自動機能の許可を保存できませんでした。自動機能は停止しますが会話は引き続き受信します。");
             AddSettingStrings();
+            AddFlowStrings();
         }
 
         public static string Get(string key, string lang)
