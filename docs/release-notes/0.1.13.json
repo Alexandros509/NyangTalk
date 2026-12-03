@@ -1,0 +1,5 @@
+{
+  "ko": "상대가 방을 나가거나 연결이 끊기거나 방을 옮기거나 앱을 다시 켜도 사람마다 마지막 고양이 그림을 그대로 보여 줍니다. 그림이 없는 사람의 글자 동그라미를 고양이가 실제로 보이는 크기에 맞췄고, 설정 → 캐릭터에 고양이 그림 지우기를 추가했습니다. 연결 구성요소는 바뀌지 않아 게임 재시작이 필요 없습니다.",
+  "en": "Each person's last cat picture now stays when they leave, the connection drops, you change lobbies or restart the app. The initials circle for people without a picture now matches the cat's visible size, and Settings → Character has a button to clear cat pictures. The game connector is unchanged, so no game restart is needed.",
+  "ja": "相手がロビーを離れても、接続が切れても、ロビーを移ってもアプリを再起動しても、人ごとの最後の猫画像をそのまま表示します。画像のない人の頭文字の丸を猫の見える大きさに合わせ、設定 → キャラクターに猫画像の削除を追加しました。接続コンポーネントは変わらないため、ゲームの再起動は不要です。"
+}
