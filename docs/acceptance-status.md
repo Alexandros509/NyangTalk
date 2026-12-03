@@ -2,7 +2,7 @@
 
 `build.ps1` 실행 때 자동으로 생성된다. 손으로 고치지 않는다.
 
-생성: 2026-12-03 09:55 · 통과 333 · 실패 0
+생성: 2026-12-03 20:58 · 통과 339 · 실패 0
 
 | 명세 항목 | 검사 |
 |---|---|
@@ -116,17 +116,21 @@
 | 60-5.8 | PASS StorageTests.SaveFailureKeepsChangeAndWarns |
 | 70-1 | PASS SettingsWindowTests.NotificationPreviewLeavesUnreadAlone |
 | 70-2 | PASS ScrollBarTests.InitialsAreCentredInTheirCircle |
-| 70-2.2 | PASS AppearanceTests.ReplacedPortraitGrace |
+| 70-2.2 | PASS AppearanceTests.ReplacedPortraitGrace<br>PASS PortraitKeepTests.ChangedLookReplacesThePictureAfterTheGrace |
 | 70-2.2.2 | PASS PictureQueueTests.OncePerKeyOnePerFrameAndThreeFailures |
 | 70-2.3 | PASS StyleReferenceTests.OwnBubblesKeepTheirBaselineWithTimeAndAvatar |
 | 70-3 | PASS NotificationSettingsTests.NotificationContentFiltersFlashesAndBadgesWithoutChangingFocusRules<br>PASS NotificationSettingsTests.NotificationPreferencesPersistAndApplyBeforeReceivingWithoutAMainWindow<br>PASS NotificationSettingsTests.NotificationTargetEditorControlsActualBackgroundAlertsAndKeepsItsChoiceWhenOff |
 | 70-3.1 | PASS ConversationTests.NotificationRules |
+| 70-3.10 | PASS PortraitKeepTests.InitialCircleIsAsLargeAsTheVisibleCat |
+| 70-3.11 | PASS PortraitKeepTests.PicturesAndTheirPathsStayOutOfExportLogAndDiagnostics |
 | 70-3.2 | PASS ConversationTests.NotificationRules |
 | 70-3.3 | PASS ConversationTests.NotificationRules<br>PASS ExchangeTests.InitialHistoryDoesNotNotify |
 | 70-3.4 | PASS AppearanceTests.PortraitCachePolicy |
-| 70-3.5 | PASS AppearanceTests.PortraitCachePolicy |
+| 70-3.5 | PASS AppearanceTests.PortraitCachePolicy<br>PASS PortraitKeepTests.SavedListFormatsAreReadSafely |
 | 70-3.6 | PASS UiTests.AllCombinationsLayoutAndContrast<br>PASS UiTests.DependentSettingsDisabled |
 | 70-3.7 | PASS DistributionTests.DistributionAssetsAreListedAndGameAssembliesAreExcluded |
+| 70-3.8 | PASS AppearanceTests.PicturesStayUntilRetentionOrClear<br>PASS PortraitKeepTests.ChangedLookReplacesThePictureAfterTheGrace<br>PASS PortraitKeepTests.LastPictureStaysAfterLeavingDisconnectRoomChangeRestartAndInArchives |
+| 70-3.9 | PASS AppearanceTests.PicturesStayUntilRetentionOrClear<br>PASS PortraitKeepTests.RetentionClearButtonAndDisplayOff |
 | 80-0 | PASS PanelAndLinkTests.AutomationNeedsNoPopUpAndKeepsTheNotice |
 | 80-1.2.1 | PASS AutomationRuntimeTests.OwnChestsReceiveFreshPermitsOutsideALobby<br>PASS ChestAutomatonTests.OpensOnlyChosenReadyAffordableAfterDelay<br>PASS FilterAndPictureAppTests.PermitNeedsSwitchConsentAndConnection |
 | 80-1.2.2 | PASS ChestAutomatonTests.OpensOnlyChosenReadyAffordableAfterDelay |
@@ -219,8 +223,8 @@
 | install | PASS ModParkingTests.NyangTalkRuntimeFilesDoNotOfferArchivingItsOwnInstallation<br>PASS ModParkingTests.UnifiedPreviewDetectsChangedFilesAndRefusesDuplicateWork |
 | integrity | PASS ConnectionLifecycleTests.GameAndRoomChangesDuringReadNeverApplyOldRowsToTheNewRoom<br>PASS ConnectionLifecycleTests.NativeBubbleAndObservedNetworkEntryAreDifferentEvidence<br>PASS ConnectionLifecycleTests.OneIoJobRunsWithoutBlockingTheCallerAndCancellationSuppressesCallbacks<br>PASS ConnectionLifecycleTests.PermitWriteFailureDoesNotBlockChatAndUncertainWritesAreNotRetried<br>PASS ConnectionLifecycleTests.PreparedMessagesAreDurableBeforeUiApplicationAndArchiveViewsStaySeparate<br>PASS ConnectionLifecycleTests.QueuedWritesAreBoundedAndOldGameContextNeverWritesARequest<br>PASS ConnectionLifecycleTests.RealWindowStaysResponsiveDuringSlowHistoryAndReconnectWaitsForAFreshPoll<br>PASS ConnectionLifecycleTests.ReplacedClearedAndDisabledBusesHaveExactlyOneActiveHandler<br>PASS ConnectionLifecycleTests.UiApplyFailureIsReportedAndDoesNotOccupyTheWorkerForever<br>PASS DistributionTests.BundledFontsRemainUsableAfterOtherFamiliesLoadAndGarbageCollection<br>PASS FileBoundaryAndRecoveryTests.AFileCreatedDuringRestoreIsNeverDeletedAndTheArchiveStaysRecoverable<br>PASS FileBoundaryAndRecoveryTests.AutomationRequiresApprovedBytesAndKeepsThemStableWhileEnabled<br>PASS FileBoundaryAndRecoveryTests.ConcurrentInstallerIsBlockedByTheGameScopedMutex<br>PASS FileBoundaryAndRecoveryTests.DirectoryLeasePreventsAPathSwapUntilTheMutationEnds<br>PASS FileBoundaryAndRecoveryTests.InterruptedInstallRecoversFilesAndOwnershipBeforeAnotherInstall<br>PASS FileBoundaryAndRecoveryTests.RecoveryPreservesAnUnexpectedUserChange<br>PASS FileBoundaryAndRecoveryTests.RootAndNestedJunctionsNeverMoveTheOutsideSentinel<br>PASS ReceiveIntegrityTests.AuxiliaryFilesStayBoundedAndDamageCannotStarveLaterResults<br>PASS ReceiveIntegrityTests.DamagedRecordIsQuarantinedAndRepairReplaysOnceAcrossRestart<br>PASS ReceiveIntegrityTests.HistoryAppendRecoversAtEveryDurabilityBoundaryWithoutDuplicateMessages<br>PASS ReceiveIntegrityTests.IncompleteDurableAppendIsRepairedButForeignChangesAreKept<br>PASS ReceiveIntegrityTests.PartialLossIsDetectedEvenWhileMessagesContinueAndCanRecover<br>PASS ReceiveIntegrityTests.ReadsHaveByteAndRowLimitsAndRecoverAfterAnOversizedLine<br>PASS ReceiveIntegrityTests.ReceiptCacheDamageAndOlderAppWritesRebuildFromAuthoritativeHistory<br>PASS ReceiveIntegrityTests.StartupFinishesPendingHistoryEvenWithoutAnActiveGame<br>PASS ReceiveIntegrityTests.ValidJsonWithChangedMessageBytesIsQuarantinedByItsChecksum<br>PASS RequestIntegrityTests.AFullLedgerDoesNotForgetStillValidCommands<br>PASS RequestIntegrityTests.ExecutionRequiresTheCurrentGenerationAndAUniqueMatchingId<br>PASS RequestIntegrityTests.JsonRejectsAmbiguousKeysAndExcessiveNesting<br>PASS RequestIntegrityTests.SignedContextCannotBeChangedAndLegacyRequestsNeverExecute<br>PASS RuntimeContractIntegrityTests.StructuredEmoteCallbacksAndRuntimeSignaturesMatchTheGameContract<br>PASS UpdateIntegrityTests.AFailedLaterCheckKeepsTheReadyBanner<br>PASS UpdateIntegrityTests.ASequenceCannotBeReusedForDifferentSignedMetadata<br>PASS UpdateIntegrityTests.DamagedTrustStateAndAnOldCheckCannotWeakenAcceptedSequence<br>PASS UpdateIntegrityTests.EmbeddedNextKeyWorksButAnAnnouncedUnknownKeyIsNotTrusted<br>PASS UpdateIntegrityTests.SignedExpiryFutureClockAndFormatRollbackAreDifferentFailures<br>PASS UpdateIntegrityTests.StageFailureKeepsThePreviouslyReadyAssetAndReportsItsPhase |
 | late-result | PASS UxWorkflowTests.LateResultsCannotMoveANewerRoomOrResendAnUnknownRequest |
-| latency | PASS PortraitArrivalTests.AnAlreadyCachedLookRepaintsForANewSenderWithoutAnotherMessage<br>PASS PortraitArrivalTests.ArchiveNavigationKeepsLivePicturesButGameAndLobbyChangesClearThem<br>PASS PortraitArrivalTests.DelayedReplacementKeepsTheLastGoodImageAndAppearsWithoutANewMessage<br>PASS PortraitArrivalTests.LatePortraitsAppearWithoutRebuildingMessageRows |
-| layout | PASS CharacterSizeTests.LargerCharactersFitNarrowMessagesAndKeepCompactRowsSmall<br>PASS ComposeWorkflowTests.FilterGuidanceAndRestoreActionsFitAllSupportedLanguagesAndSizes<br>PASS UxWorkflowTests.LobbyActionsFitNarrowWindowsAndLargeFontsInAllThreeLanguages |
+| latency | PASS PortraitArrivalTests.AnAlreadyCachedLookRepaintsForANewSenderWithoutAnotherMessage<br>PASS PortraitArrivalTests.DelayedReplacementKeepsTheLastGoodImageAndAppearsWithoutANewMessage<br>PASS PortraitArrivalTests.LatePortraitsAppearWithoutRebuildingMessageRows |
+| layout | PASS CharacterSizeTests.LargerCharactersFitNarrowMessagesAndKeepCompactRowsSmall<br>PASS ComposeWorkflowTests.FilterGuidanceAndRestoreActionsFitAllSupportedLanguagesAndSizes<br>PASS PortraitKeepTests.InitialCircleIsAsLargeAsTheVisibleCat<br>PASS UxWorkflowTests.LobbyActionsFitNarrowWindowsAndLargeFontsInAllThreeLanguages |
 | lobby | PASS LobbyIntegrityTests.CommandsBindAllContextAndCannotReplayAfterRoomChange<br>PASS LobbyIntegrityTests.NativeFullClosedDeniedAndChangedRoomsNeverReportFalseSuccess<br>PASS LobbyIntegrityTests.NativeJoinAndLeaveWaitForActualStateAndRejectLateCallbacks<br>PASS LobbyIntegrityTests.NativeLookupDoesNotLeaveOrJoinAndRequiresProof<br>PASS UxWorkflowTests.FailedJoinShowsTheActualOutsideStateAndNeverAutomaticallyReturnsOrRetries<br>PASS UxWorkflowTests.GameLaunchRequiresTheExplicitButtonAndOldComponentsGiveAnActionableReason<br>PASS UxWorkflowTests.LateResultsCannotMoveANewerRoomOrResendAnUnknownRequest<br>PASS UxWorkflowTests.LobbyActionsFitNarrowWindowsAndLargeFontsInAllThreeLanguages<br>PASS UxWorkflowTests.LobbyLookupConfirmationJoinAndLeaveUseActualGameState |
 | migration | PASS UxWorkflowTests.AnUnownedLegacyDraftRequiresExplicitRecoveryAndNeverOverwritesNewText |
 | native | PASS LobbyIntegrityTests.NativeFullClosedDeniedAndChangedRoomsNeverReportFalseSuccess<br>PASS LobbyIntegrityTests.NativeJoinAndLeaveWaitForActualStateAndRejectLateCallbacks<br>PASS LobbyIntegrityTests.NativeLookupDoesNotLeaveOrJoinAndRequiresProof |
@@ -231,13 +235,13 @@
 | own-runtime | PASS ModParkingTests.NyangTalkRuntimeFilesDoNotOfferArchivingItsOwnInstallation |
 | participants | PASS ParticipantsLayoutTests.ParticipantLabelsWrapInEveryLanguageAndFontSize<br>PASS ParticipantsLayoutTests.ShortParticipantOverlayKeepsAllTextReachable |
 | placement | PASS ComposeWorkflowTests.SettingsPreferAdjacentSpaceAndStayInsideTheOwnersWorkArea |
-| portrait | PASS PortraitArrivalTests.AnAlreadyCachedLookRepaintsForANewSenderWithoutAnotherMessage<br>PASS PortraitArrivalTests.ArchiveNavigationKeepsLivePicturesButGameAndLobbyChangesClearThem<br>PASS PortraitArrivalTests.DelayedReplacementKeepsTheLastGoodImageAndAppearsWithoutANewMessage<br>PASS PortraitArrivalTests.LatePortraitsAppearWithoutRebuildingMessageRows<br>PASS SettingsPreviewTests.FaceScopeUsesCompanionImageAndFallsBackForOlderConnectors<br>PASS SettingsPreviewTests.OlderConnectorExplainsFaceScopeWithoutBreakingChat<br>PASS SettingsPreviewTests.PortraitVariantsShareTheSingleFrameQueueAndRepairMissingFiles |
+| portrait | PASS PortraitArrivalTests.AnAlreadyCachedLookRepaintsForANewSenderWithoutAnotherMessage<br>PASS PortraitArrivalTests.DelayedReplacementKeepsTheLastGoodImageAndAppearsWithoutANewMessage<br>PASS PortraitArrivalTests.LatePortraitsAppearWithoutRebuildingMessageRows<br>PASS PortraitKeepTests.ChangedLookReplacesThePictureAfterTheGrace<br>PASS PortraitKeepTests.InitialCircleIsAsLargeAsTheVisibleCat<br>PASS PortraitKeepTests.LastPictureStaysAfterLeavingDisconnectRoomChangeRestartAndInArchives<br>PASS PortraitKeepTests.PicturesAndTheirPathsStayOutOfExportLogAndDiagnostics<br>PASS PortraitKeepTests.RetentionClearButtonAndDisplayOff<br>PASS PortraitKeepTests.SavedListFormatsAreReadSafely<br>PASS SettingsPreviewTests.FaceScopeUsesCompanionImageAndFallsBackForOlderConnectors<br>PASS SettingsPreviewTests.OlderConnectorExplainsFaceScopeWithoutBreakingChat<br>PASS SettingsPreviewTests.PortraitVariantsShareTheSingleFrameQueueAndRepairMissingFiles |
 | preview | PASS SettingsPreviewTests.AllPreviewRowsRemainVisibleAtLargeFontAndNarrowSettingsWidth<br>PASS SettingsPreviewTests.FaceScopeUsesCompanionImageAndFallsBackForOlderConnectors<br>PASS SettingsPreviewTests.NotificationPreviewSurvivesNormalPollingAndRestoresUnreadState<br>PASS SettingsPreviewTests.OlderConnectorExplainsFaceScopeWithoutBreakingChat<br>PASS SettingsPreviewTests.OpacityDragPreviewSurvivesHoverTimerAndCancelsWhenSettingsClose<br>PASS SettingsPreviewTests.PortraitVariantsShareTheSingleFrameQueueAndRepairMissingFiles<br>PASS SettingsPreviewTests.PreviewImagesAndHeaderChangeThroughTheirActualEditors |
+| privacy | PASS PortraitKeepTests.PicturesAndTheirPathsStayOutOfExportLogAndDiagnostics |
 | recovery | PASS PortraitArrivalTests.DelayedReplacementKeepsTheLastGoodImageAndAppearsWithoutANewMessage |
 | repaint | PASS PortraitArrivalTests.AnAlreadyCachedLookRepaintsForANewSenderWithoutAnotherMessage |
 | restore | PASS ComposeWorkflowTests.SubmitClearsImmediatelyAndRestoringNeverSilentlyReplacesANewerDraft |
 | retry | PASS UxWorkflowTests.OldFailuresCannotAppearOrRetryIntoAnotherRoomAndRestoreToTheirOriginalDraft |
-| scope | PASS PortraitArrivalTests.ArchiveNavigationKeepsLivePicturesButGameAndLobbyChangesClearThem |
 | selection | PASS ChatSelectionTests.ContextMenuClicksKeepSelectionButLeavingTheWindowReleasesIt<br>PASS ChatSelectionTests.MessageSelectionTogglesOffAndBlankOrOutsideClicksReleaseAllEmphasis<br>PASS PortraitArrivalTests.LatePortraitsAppearWithoutRebuildingMessageRows |
 | send | PASS ComposeWorkflowTests.FilterGuidanceAndRestoreActionsFitAllSupportedLanguagesAndSizes<br>PASS ComposeWorkflowTests.SubmitClearsImmediatelyAndRestoringNeverSilentlyReplacesANewerDraft<br>PASS NativeSpeechContractTests.NativeSpeechContractUpdatesTheLocalBubbleAndKeepsTheFilterGate |
 | settings | PASS ComposeWorkflowTests.SettingsPreferAdjacentSpaceAndStayInsideTheOwnersWorkArea<br>PASS ComposeWorkflowTests.ShortcutOptionsRequireSelectionAndOnlyCreateTheChosenLocation<br>PASS NotificationSettingsTests.NotificationTargetEditorControlsActualBackgroundAlertsAndKeepsItsChoiceWhenOff<br>PASS NotificationSettingsTests.NotificationTargetIsLocalizedAndReachableAtLargeFontInAShortSettingsWindow<br>PASS SettingsPreviewTests.AllPreviewRowsRemainVisibleAtLargeFontAndNarrowSettingsWidth<br>PASS SettingsPreviewTests.FaceScopeUsesCompanionImageAndFallsBackForOlderConnectors<br>PASS SettingsPreviewTests.NotificationPreviewSurvivesNormalPollingAndRestoresUnreadState<br>PASS SettingsPreviewTests.OlderConnectorExplainsFaceScopeWithoutBreakingChat<br>PASS SettingsPreviewTests.OpacityDragPreviewSurvivesHoverTimerAndCancelsWhenSettingsClose<br>PASS SettingsPreviewTests.PortraitVariantsShareTheSingleFrameQueueAndRepairMissingFiles<br>PASS SettingsPreviewTests.PreviewImagesAndHeaderChangeThroughTheirActualEditors |
@@ -262,14 +266,23 @@
 
 ## 측정값 (이 개발 PC에서 측정, 다른 PC 결과 아님)
 
-- 게임 구조 검사(실제 게임 파일 읽기 전용): 어셈블리 69개, 타입 10784개, 275 ms (목표 3,000 ms), 혼용 문제 0건
+- 게임 구조 검사(실제 게임 파일 읽기 전용): 어셈블리 69개, 타입 10784개, 300 ms (목표 3,000 ms), 혼용 문제 0건
 - 기본 밝게 원본 유지: subtext/window 대비 2.29:1 (4.5 기준 예외)
 - 기본 밝게 원본 유지: subtext/panel 대비 3.65:1 (4.5 기준 예외)
 - 기본 밝게 원본 유지: notice/pill 대비 3.31:1 (4.5 기준 예외)
 - 기본 밝게 원본 유지: warning/window 대비 4.00:1 (4.5 기준 예외)
+- 70-3.10 Bubble/small cell 44 circle {X=25,Y=20,Width=22,Height=23} cat {X=18,Y=20,Width=36,Height=22}
+- 70-3.10 Bubble/normal cell 60 circle {X=29,Y=25,Width=31,Height=31} cat {X=20,Y=25,Width=49,Height=30}
+- 70-3.10 Bubble/large cell 80 circle {X=35,Y=31,Width=40,Height=41} cat {X=22,Y=31,Width=65,Height=40}
+- 70-3.10 Card/small cell 44 circle {X=25,Y=20,Width=22,Height=23} cat {X=18,Y=20,Width=36,Height=22}
+- 70-3.10 Card/normal cell 60 circle {X=29,Y=25,Width=31,Height=31} cat {X=20,Y=25,Width=49,Height=30}
+- 70-3.10 Card/large cell 80 circle {X=35,Y=31,Width=40,Height=41} cat {X=22,Y=31,Width=65,Height=40}
+- 70-3.10 Compact/small cell 20 circle {X=18,Y=9,Width=10,Height=10} cat {X=15,Y=9,Width=16,Height=10}
+- 70-3.10 Compact/normal cell 20 circle {X=18,Y=9,Width=10,Height=10} cat {X=15,Y=9,Width=16,Height=10}
+- 70-3.10 Compact/large cell 20 circle {X=18,Y=9,Width=10,Height=10} cat {X=15,Y=9,Width=16,Height=10}
 - scroll bar pictures: 72 (chat, saved rooms, participants, search; 6 themes x light/dark)
 - settings window pictures: 84 (6 themes x 2 x 7 categories), no Windows grey pixel
 - 3,000개 기록 읽기+묶기: 23 ms (목표 1,500 ms, 화면 그리기 제외), 관리 힙 증가 약 5 MB
 - 내 말풍선 테스트(11pt): 실제 글자 폭 39px, 보이는 좌/우 여백 9/9px
 - 배치 계산 검사 조합 수: 1296 (너비 2 × 테마 6 × 채팅 모양 3 × 프리셋 4 × 색 위치 3 × 내 캐릭터 3)
-- 3,000개 표시(기록 읽기·묶기·배치·첫 그리기): 908 ms (목표 1,500 ms). 검사 프로세스 작업 집합 231 MB, 개인 바이트 173 MB — 검사 실행기 전체 값이라 앱 단독 값이 아님
+- 3,000개 표시(기록 읽기·묶기·배치·첫 그리기): 639 ms (목표 1,500 ms). 검사 프로세스 작업 집합 230 MB, 개인 바이트 175 MB — 검사 실행기 전체 값이라 앱 단독 값이 아님

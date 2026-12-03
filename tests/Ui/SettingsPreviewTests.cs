@@ -182,7 +182,7 @@ namespace NyangTalk.Tests
                 rig.Host.Prefs.Settings.Set("char.scope", "hat");
                 A.Eq(Color.Red.ToArgb(), ((Bitmap)rig.Form.Chat.Portrait("sample-person")).GetPixel(0, 0).ToArgb(), "hat scope keeps full portrait");
                 rig.Form.Close();
-                A.False(File.Exists(file) || File.Exists(face), "both cached variants are removed together");
+                A.True(File.Exists(file) && File.Exists(face), "closing keeps the pictures for the next start (70-SPEC 2.2)");
             }
         }
 

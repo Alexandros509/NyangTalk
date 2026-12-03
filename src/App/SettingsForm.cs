@@ -72,6 +72,7 @@ namespace NyangTalk.App
         public Func<int> MainWindowDpi = () => 96;
         public Func<bool> SidebarLayout;
         public Func<string, string> NotifyPreview;           // mode → what was shown
+        public Func<int[]> ClearPortraits;                   // 고양이 그림 지우기 → {files removed, files not removed}
         public Action EditMyAlias, OpenAliasList;
         /// <summary>{game name, my alias or null}, or null while the game has not said who I am.</summary>
         public Func<string[]> MyAlias;
@@ -297,6 +298,20 @@ namespace NyangTalk.App
                     p.Group("char", "group.charMine");
                     p.Preview("preview.char", 230, v => Previews.Characters(this, v, false));
                     p.Preview("preview.charCompact", 130, v => Previews.Characters(this, v, true));
+                    // 70-SPEC 2.2: kept pictures stay until retention or this button; turning the display off keeps them
+                    p.Heading(L("group.charPictures"));
+                    p.Note(L("char.picturesKept"), false);
+                    var cleared = p.Note("", false);
+                    var clear = p.Button(L("char.clearPictures"), () =>
+                    {
+                        if (ClearPortraits == null) return;
+                        var r = ClearPortraits();
+                        cleared.Text = string.Format(L("char.picturesCleared"), r[0]) + (r[1] > 0 ? " " + string.Format(L("char.picturesNotCleared"), r[1]) : "");
+                        p.SetNoteWarn(cleared, r[1] > 0);
+                        p.Reveal(cleared);
+                    }, "tip.char.clearPictures");
+                    clear.Enabled = ClearPortraits != null;
+                    p.Buttons(clear);
                     break;
                 default:
                     foreach (var g in Groups.Where(x => x[0] == cat)) p.Group(cat, g[1]);

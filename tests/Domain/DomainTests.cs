@@ -278,9 +278,27 @@ namespace NyangTalk.Tests
             c.OnRenderFailed(newLook);
             A.Eq("f1.png", c.For("a").File, "failure keeps last good picture");
             A.True(c.For("z") == null, "unknown → initial circle");
-            var files = c.LeaveRoom();
-            A.True(files.Contains("f1.png"), "leaving deletes pictures");
+            A.Eq(0, c.Sweep(Fake.T0.AddHours(1)).Count, "the last good picture stays while the new look failed");
+            var files = c.Clear();
+            A.True(files.Contains("f1.png"), "'고양이 그림 지우기' deletes pictures");
             A.Eq(0, c.RenderedCount, "cache empty");
+        }
+
+        [Test("70-3.8,70-3.9")]
+        public static void PicturesStayUntilRetentionOrClear()
+        {
+            var c = new PortraitCache();
+            var l1 = new AppearanceKey("s", "1"); var l2 = new AppearanceKey("s", "2");
+            c.SetLook("a", l1, Fake.T0); c.OnRendered(l1, "a.png", Fake.T0);
+            c.SetLook("b", l2, Fake.T0); c.OnRendered(l2, "b.png", Fake.T0);
+            A.Eq(0, c.Sweep(Fake.T0.AddDays(10)).Count, "nobody seen for days still keeps their picture (left, disconnected, other room)");
+            c.SetLook("b", l2, Fake.T0.AddDays(20));
+            A.Eq(1, c.Prune(Fake.T0.AddDays(31), 30), "only the person not seen within 30 days is forgotten");
+            A.Eq(0, c.Sweep(Fake.T0.AddDays(31)).Count, "removal waits the 30 s grace");
+            var gone = c.Sweep(Fake.T0.AddDays(31).AddSeconds(31));
+            A.True(gone.SequenceEqual(new[] { "a.png" }), "a's picture removed, b's kept: " + string.Join(",", gone));
+            A.Eq("b.png", c.For("b").File, "seen person keeps the picture");
+            A.Eq(0, c.Prune(Fake.T0.AddDays(400), 0), "retention 0 (keep forever) never prunes");
         }
 
         [Test("70-2.2")]

@@ -127,8 +127,7 @@ namespace NyangTalk.App
             _host.Bus.Subscribe<LobbyChanged>(e =>
             {
                 SwitchDraftView();
-                _dirty = true; RefreshArchive();
-                SyncPortraitScope(); // archive navigation keeps pictures from the same live game/lobby
+                _dirty = true; RefreshArchive();   // kept cat pictures stay through room changes (70-SPEC 2.2)
             });
             _host.Bus.Subscribe<LinkStateChanged>(e => UpdateHeader());
             _host.Bus.Subscribe<NoticeRaised>(e => ShowNotice(e.Key, L(e.Text)));
@@ -818,6 +817,7 @@ namespace NyangTalk.App
             ApplyOpacity();
             ApplyBorder();
             FormBorderStyle = FormBorderStyle.Sizable;
+            s.CatVisible = CatVisibleBox(s.CatFace);
             Chat.Style = s;
             Chat.Layout2.AliasOf = id => _prefs.Aliases.Get(id);
             Chat.Layout2.AskingResend = id => _askResend.Contains(id);
@@ -1289,52 +1289,133 @@ namespace NyangTalk.App
         // ---------------------------------------------------------------- portraits
 
         private readonly Dictionary<string, Image> _images = new Dictionary<string, Image>(StringComparer.OrdinalIgnoreCase);
-        private string _portraitLobby, _portraitSession;
+        private int _savedPortraitChanges = -1;
+        private DateTime _portraitsSavedUtc;
 
-        private void SyncPortraitScope()
-        {
-            var status = _chat.Status;
-            var lobby = status == null || status.Lobby == null ? null : status.Lobby.LobbyId;
-            var session = status == null ? null : status.GameSession;
-            if (_portraitLobby == lobby && _portraitSession == session) return;
-            _portraitLobby = lobby; _portraitSession = session;
-            DeletePortraits(_host.Portraits.LeaveRoom());
-        }
-
+        /// <summary>
+        /// 70-SPEC 2.2 (2026-12-03): each finished picture is copied into the kept pictures and stays with its person
+        /// through leaving, disconnects, room changes and restarts. Turning the display off only stops reading new ones.
+        /// </summary>
         private void UpdatePortraits()
         {
-            SyncPortraitScope();
-            if (!_prefs.Settings.GetBool("char.show")) return;
             var now = _host.Clock.UtcNow;
             bool changed = false;
-            foreach (var row in BackgroundIoEnabled ? _chat.Appearance : _host.Exchange.ReadAppearance())
-            {
-                if (row.SteamId == null) continue;
-                var key = new NyangTalk.Domain.Appearance.AppearanceKey(row.Skin, row.Hat);
-                var previous = _host.Portraits.For(row.SteamId);
-                _host.Portraits.SetLook(row.SteamId, key, now);
-                var have = _host.Portraits.For(row.SteamId);
-                if (!ReferenceEquals(previous, have)) changed = true; // a ready shared look can bind to a new sender
-                if (row.PortraitFile != null && File.Exists(row.PortraitFile) && (have == null || !have.Key.Equals(key) || have.File != row.PortraitFile)) { _host.Portraits.OnRendered(key, row.PortraitFile, now); changed = true; }
-                if (row.PortraitFile != null && _prefs.Settings.Get("char.scope") == "face")
+            if (_prefs.Settings.GetBool("char.show"))
+                foreach (var row in BackgroundIoEnabled ? _chat.Appearance : _host.Exchange.ReadAppearance())
                 {
-                    var face = NyangTalk.Shared.PortraitFiles.FaceVariant(row.PortraitFile);
-                    if (!_images.ContainsKey(face) && File.Exists(face)) changed = true;
+                    if (row.SteamId == null) continue;
+                    var key = new NyangTalk.Domain.Appearance.AppearanceKey(row.Skin, row.Hat);
+                    var previous = _host.Portraits.For(row.SteamId);
+                    _host.Portraits.SetLook(row.SteamId, key, now);
+                    var kept = _host.Portraits.Entry(key);
+                    if (kept != null && !File.Exists(kept.File)) { ForgetImage(kept.File); _host.Portraits.Forget(key); kept = null; }
+                    if (kept == null && row.PortraitFile != null && File.Exists(row.PortraitFile))
+                    {
+                        var made = _host.PortraitFiles.Import(_host.Portraits, key, row.PortraitFile, now);
+                        if (made != null) { ForgetImage(made.File); changed = true; }
+                    }
+                    else if (kept != null && row.PortraitFile != null && _host.PortraitFiles.ImportFace(kept, row.PortraitFile)) changed = true;
+                    if (!ReferenceEquals(previous, _host.Portraits.For(row.SteamId))) changed = true; // a ready shared look can bind to a new sender
                 }
-            }
+            var gone = _host.Portraits.Sweep(now);
+            if (gone.Count > 0) DeletePortraits(gone);
+            SavePortraits(false);
             // The painter resolves the portrait at paint time; its rectangle depends on settings,
             // not the bitmap. Keep cached message geometry, selection and scroll when pixels arrive.
-            if (changed) Chat.Invalidate();
+            if (changed)
+            {
+                if (Chat.Style != null) Chat.Style.CatVisible = CatVisibleBox(Chat.Style.CatFace);
+                Chat.Invalidate();
+            }
+        }
+
+        /// <summary>The visible part of the cat pictures kept on this PC, or the measured default before there are any.</summary>
+        private NyangTalk.Domain.Appearance.VisibleBox CatVisibleBox(bool face)
+        {
+            return _host.Portraits.MedianBox(face) ?? (face ? NyangTalk.Domain.Appearance.VisibleBox.MeasuredFace : NyangTalk.Domain.Appearance.VisibleBox.MeasuredFull);
+        }
+
+        /// <summary>Saves the kept-picture list after changes, and the "last seen" times at most every 10 minutes.</summary>
+        private void SavePortraits(bool force)
+        {
+            var now = _host.Clock.UtcNow;
+            bool due = _host.Portraits.Changes != _savedPortraitChanges || now - _portraitsSavedUtc >= TimeSpan.FromMinutes(10);
+            if (!force && !due) return;
+            if (!force && _portraitSaveFailed && now - _portraitsSavedUtc < TimeSpan.FromSeconds(30)) return;   // retry a failed save every 30 s
+            _portraitsSavedUtc = now;
+            if (_host.PortraitFiles.Save(_host.Portraits))
+            {
+                if (_portraitSaveFailed) _host.AddLog("portraits: list saved again");
+                _portraitSaveFailed = false;
+                _savedPortraitChanges = _host.Portraits.Changes;
+            }
+            else
+            {
+                if (!_portraitSaveFailed) _host.AddLog("portraits: list not saved, retrying");
+                _portraitSaveFailed = true;
+            }
+        }
+        private bool _portraitSaveFailed;
+
+        /// <summary>Settings → 캐릭터 → "고양이 그림 지우기": every kept picture and the game component's copies go.</summary>
+        public int[] ClearPortraits()
+        {
+            int failedBefore = _host.PortraitFiles.DeleteFailures, exchangeFailed = 0;
+            var files = _host.Portraits.Clear();
+            foreach (var f in files) ForgetImage(f);
+            int n = _host.PortraitFiles.Delete(files) + _host.PortraitFiles.DeleteUnlisted(_host.Portraits);
+            var exchange = Path.Combine(_host.DataRoot, "exchange", NyangTalk.Shared.Exchange.PortraitDir);
+            try
+            {
+                if (Directory.Exists(exchange))
+                    foreach (var f in Directory.GetFiles(exchange, "*.png"))
+                    {
+                        ForgetImage(f);
+                        try { File.Delete(f); n++; }
+                        catch (IOException ex) { exchangeFailed++; _host.AddLog("portraits: exchange copy not deleted (" + ex.GetType().Name + ")"); }
+                        catch (UnauthorizedAccessException ex) { exchangeFailed++; _host.AddLog("portraits: exchange copy not deleted (" + ex.GetType().Name + ")"); }
+                    }
+            }
+            catch (IOException ex) { _host.AddLog("portraits: exchange folder not read (" + ex.GetType().Name + ")"); }
+            catch (UnauthorizedAccessException ex) { _host.AddLog("portraits: exchange folder not read (" + ex.GetType().Name + ")"); }
+            SavePortraits(true);
+            if (Chat.Style != null) Chat.Style.CatVisible = CatVisibleBox(Chat.Style.CatFace);
+            Chat.Invalidate();
+            return new[] { n, _host.PortraitFiles.DeleteFailures - failedBefore + exchangeFailed };
+        }
+
+        /// <summary>Drops cached bitmaps for a file (and its face companion), or for every file in a folder.</summary>
+        private void ForgetImage(string fileOrFolder)
+        {
+            if (fileOrFolder == null) return;
+            var face = NyangTalk.Shared.PortraitFiles.FaceVariant(fileOrFolder);
+            foreach (var k in _images.Keys.Where(k => string.Equals(k, fileOrFolder, StringComparison.OrdinalIgnoreCase) || string.Equals(k, face, StringComparison.OrdinalIgnoreCase)
+                || k.StartsWith(fileOrFolder.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)).ToList())
+            {
+                _images[k].Dispose();
+                _images.Remove(k);
+            }
         }
 
         private Image PictureAt(string file)
         {
+            bool broken;
+            return PictureAt(file, out broken);
+        }
+
+        /// <summary><paramref name="broken"/>: the file was read but is not a picture (a locked file is not broken).</summary>
+        private Image PictureAt(string file, out bool broken)
+        {
+            broken = false;
             if (file == null) return null;
             Image img;
             if (_images.TryGetValue(file, out img)) return img;
-            try { using (var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) img = new Bitmap(Image.FromStream(fs)); }
+            try { using (var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) using (var src = Image.FromStream(fs)) img = new Bitmap(src); }
             catch (IOException) { img = null; }
-            catch (ArgumentException) { img = null; }
+            catch (UnauthorizedAccessException) { img = null; }
+            catch (ArgumentException) { img = null; broken = true; }
+            catch (OutOfMemoryException) { img = null; broken = true; }   // GDI+ reports some damaged pictures this way
+            catch (System.Runtime.InteropServices.ExternalException) { img = null; broken = true; }
             if (img != null) _images[file] = img;
             return img;
         }
@@ -1350,7 +1431,16 @@ namespace NyangTalk.App
                 var face = NyangTalk.Shared.PortraitFiles.FaceVariant(file);
                 if (File.Exists(face)) file = face;
             }
-            return PictureAt(file);
+            bool broken;
+            var img = PictureAt(file, out broken);
+            if (broken && _host.PortraitFiles.Owns(e.File))
+            {
+                // a damaged kept picture: drop it so the next report from the game brings a fresh copy
+                _host.AddLog("portraits: kept picture unreadable, dropped");
+                _host.Portraits.Forget(e.Key);
+                DeletePortraits(new[] { e.File });
+            }
+            return img;
         }
 
         // ---------------------------------------------------------------- search
@@ -1653,12 +1743,9 @@ namespace NyangTalk.App
 
         private void DeletePortraits(IEnumerable<string> files)
         {
-            foreach (var f in files.SelectMany(file => new[] { file, NyangTalk.Shared.PortraitFiles.FaceVariant(file) }).Distinct(StringComparer.OrdinalIgnoreCase))
-            {
-                Image img;
-                if (_images.TryGetValue(f, out img)) { img.Dispose(); _images.Remove(f); }
-                try { if (File.Exists(f)) File.Delete(f); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-            }
+            var list = files.ToList();
+            foreach (var f in list) ForgetImage(f);
+            _host.PortraitFiles.Delete(list);   // only kept pictures; failures are logged without paths
         }
 
         /// <summary>Records older than the retention period are removed at most once a day (90-SPEC 2장).</summary>
@@ -1669,6 +1756,8 @@ namespace NyangTalk.App
 
         private void RunRetention(int days)
         {
+            // 70-SPEC 2.2: cat pictures of people not seen again within the same period (removed by the next sweep)
+            if (_host.Portraits.Prune(_host.Clock.UtcNow, days) > 0) SavePortraits(true);
             string broken;
             var d = _host.Docs.Load("retention", out broken);
             var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
@@ -1699,7 +1788,9 @@ namespace NyangTalk.App
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             StopBackgroundIo();
-            DeletePortraits(_host.Portraits.Clear());
+            SavePortraits(true);   // kept pictures stay for the next start (70-SPEC 2.2)
+            foreach (var img in _images.Values) img.Dispose();
+            _images.Clear();
             base.OnFormClosed(e);
         }
     }

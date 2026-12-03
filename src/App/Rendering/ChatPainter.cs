@@ -74,8 +74,15 @@ namespace NyangTalk.App.Rendering
                         {
                             var bc = s.Colors.BaseColor(row.SenderId, row.Mine) ?? th.Accent;
                             var fill = ColorMath.EnsureTextContrast(bc, new Rgb(255, 255, 255));
-                            using (var b = new SolidBrush(RenderStyle.C(fill))) g.FillEllipse(b, r);
-                            DrawCentered(g, p.Text, m.Font(s, true, true), r, Color.White);
+                            var circle = s.InitialCircle(r);
+                            var oldMode = g.SmoothingMode;
+                            g.SmoothingMode = SmoothingMode.AntiAlias;
+                            using (var b = new SolidBrush(RenderStyle.C(fill))) g.FillEllipse(b, circle);
+                            g.SmoothingMode = oldMode;
+                            var letter = m.Font(s, true, true);
+                            float em = letter.SizeInPoints * g.DpiY / 72f, room = circle.Height * 0.6f;
+                            if (em <= room) DrawCentered(g, p.Text, letter, circle, Color.White);
+                            else using (var smaller = new Font(letter.FontFamily, Math.Max(1f, room * 72f / g.DpiY), letter.Style, GraphicsUnit.Point)) DrawCentered(g, p.Text, smaller, circle, Color.White);
                         }
                         break;
                     case PartKind.Button:

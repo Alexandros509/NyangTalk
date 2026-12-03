@@ -43,27 +43,6 @@ namespace NyangTalk.Tests
                 A.True(rows.Zip(rig.Form.Chat.Rows, ReferenceEquals).All(same => same), "cached reuse keeps message geometry");
             }
         }
-        [Test("portrait,latency,scope")]
-        public static void ArchiveNavigationKeepsLivePicturesButGameAndLobbyChangesClearThem()
-        {
-            using (var rig = new UiRig("portrait-live-scope", 10))
-            {
-                rig.Host.Prefs.Settings.Set("char.show", true);
-                string file = Path.Combine(rig.Dir, "exchange", Exchange.PortraitDir, "scope.png");
-                Picture(file, Color.Green); Publish(rig, "scope", "scope.png"); Apply(rig);
-                string member = rig.Game.Members[0][0];
-                rig.Host.Chat.OpenArchived("old-room", "Earlier conversation");
-                A.True(File.Exists(file), "viewing history does not delete the live portrait");
-                rig.Host.Chat.CloseArchived();
-                A.True(File.Exists(file) && rig.Form.Chat.Portrait(member) != null, "returning to the same lobby needs no regeneration");
-                rig.Game.GameSession = "another-game-session"; rig.Step();
-                A.False(File.Exists(file), "new game session clears old generated portraits even in the same lobby");
-                Picture(file, Color.Blue); Publish(rig, "scope", "scope.png"); Apply(rig);
-                rig.Host.Chat.OpenArchived("old-room", "Earlier conversation");
-                rig.Game.LobbyId = "different-live-lobby"; rig.Step();
-                A.False(File.Exists(file), "an actual lobby change clears pictures even while viewing history");
-            }
-        }
         [Test("portrait,latency,recovery")]
         public static void DelayedReplacementKeepsTheLastGoodImageAndAppearsWithoutANewMessage()
         {

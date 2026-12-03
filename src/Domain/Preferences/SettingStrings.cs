@@ -121,6 +121,12 @@ namespace NyangTalk.Domain.Preferences
             T("group.colors", "색", "Colours", "色");
             T("group.charShow", "표시", "Display", "表示");
             T("group.charMine", "연속 발언·내 캐릭터", "Consecutive messages & my cat", "連続発言・自分のキャラクター");
+            T("group.charPictures", "고양이 그림 보관", "Kept cat pictures", "猫の絵の保管");
+            T("char.picturesKept", "사람마다 마지막으로 만든 고양이 그림을 이 PC의 앱 데이터에 둬요. 나가거나 연결이 끊겨도, 앱을 다시 켜도 그 그림을 보여 줘요. 대화 보관 기간 동안 다시 보이지 않은 사람의 그림은 정리하고, 캐릭터 표시를 꺼도 지우지 않아요.", "The last cat picture made for each person stays in the app data on this PC, so it still shows after they leave, after a disconnect and after a restart. Pictures of people not seen again within the record retention are removed; turning the display off keeps them.", "人ごとに最後に作った猫の絵をこのPCのアプリデータに残します。退出・切断・アプリ再起動の後もその絵を表示します。記録の保存期間内に再び見かけなかった人の絵は整理し、キャラクター表示をオフにしても削除しません。");
+            T("char.clearPictures", "고양이 그림 지우기", "Delete cat pictures", "猫の絵を削除");
+            T("tip.char.clearPictures", "보관한 고양이 그림과 연결 구성요소가 만들어 둔 그림을 모두 지워요. 게임에서 다시 보이는 사람의 그림은 다시 만들어져요.", "Deletes all kept cat pictures and the pictures the connector made. People seen again in the game get new pictures.", "保管した猫の絵と接続コンポーネントが作った絵をすべて削除します。ゲームで再び見かけた人の絵は作り直されます。");
+            T("char.picturesCleared", "고양이 그림 파일 {0}개를 지웠어요.", "Deleted {0} cat picture file(s).", "猫の絵のファイルを{0}個削除しました。");
+            T("char.picturesNotCleared", "{0}개는 다른 프로그램이 쓰고 있어 지우지 못했어요. 잠시 뒤 다시 눌러 주세요.", "{0} could not be deleted because another program is using them. Try again in a moment.", "{0}個は他のプログラムが使用中のため削除できませんでした。少し後でもう一度押してください。");
             T("group.myChest", "내 상자", "My chests", "自分の宝箱");
             T("group.gifts", "다른 사람 상자", "Other members' chests", "他の人の宝箱");
             T("group.updates", "받는 방식", "How updates arrive", "受け取り方");

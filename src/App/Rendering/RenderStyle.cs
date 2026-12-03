@@ -32,6 +32,9 @@ namespace NyangTalk.App.Rendering
         public bool CatFirstOnly;
         public bool ShowMyCat;
         public bool MyCatRight;
+        public bool CatFace;
+        /// <summary>Where the cat is visible inside its square (fractions); the initial circle uses the same height and centre.</summary>
+        public NyangTalk.Domain.Appearance.VisibleBox CatVisible = NyangTalk.Domain.Appearance.VisibleBox.MeasuredFull;
         public string Lang = "ko";
 
         public static RenderStyle From(Settings s, PersonColors colors, DisplayNameMode nameMode)
@@ -55,9 +58,25 @@ namespace NyangTalk.App.Rendering
                 CatFirstOnly = s.Get("char.continuation") == "first",
                 ShowMyCat = s.Get("char.mine") == "show",
                 MyCatRight = s.Get("char.minePosition") == "right",
+                CatFace = s.Get("char.scope") == "face",
                 Lang = s.Get("ui.language")
             };
+            r.CatVisible = r.CatFace ? NyangTalk.Domain.Appearance.VisibleBox.MeasuredFace : NyangTalk.Domain.Appearance.VisibleBox.MeasuredFull;
             return r;
+        }
+
+        /// <summary>
+        /// 70-SPEC 2.2: the initial circle of someone without a picture is as tall as the cat is visible in the same
+        /// square, at the same centre — not the whole square (cats are wider than tall, so their height decides).
+        /// </summary>
+        public RectangleF InitialCircle(Rectangle cell)
+        {
+            var b = CatVisible ?? NyangTalk.Domain.Appearance.VisibleBox.MeasuredFull;
+            float d = (float)Math.Min(b.H * cell.Height, cell.Width);
+            float cx = cell.X + (float)(b.X + b.W / 2) * cell.Width, cy = cell.Y + (float)(b.Y + b.H / 2) * cell.Height;
+            cx = Math.Max(cell.X + d / 2, Math.Min(cell.Right - d / 2, cx));
+            cy = Math.Max(cell.Y + d / 2, Math.Min(cell.Bottom - d / 2, cy));
+            return new RectangleF(cx - d / 2, cy - d / 2, d, d);
         }
 
         public static DesignPreset ParsePreset(string v)

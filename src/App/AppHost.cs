@@ -37,6 +37,8 @@ namespace NyangTalk.App
         public readonly ChatService Chat;
         public readonly LobbyActions Lobby;
         public readonly PortraitCache Portraits = new PortraitCache();
+        /// <summary>Kept cat pictures in &lt;data&gt;\portraits (70-SPEC 2.2).</summary>
+        public readonly PortraitStore PortraitFiles;
         public readonly FakeGame Demo;      // non-null only in --demo mode
         public readonly List<string> Log = new List<string>();
 
@@ -57,6 +59,8 @@ namespace NyangTalk.App
             if (demo) Demo = new FakeGame(Path.Combine(dataRoot, "exchange"));
             LogFile = new LogFile(Path.Combine(dataRoot, "logs"));
             Emotes.Report = message => AddLog("emote cache: " + message);
+            PortraitFiles = new PortraitStore(Docs, Path.Combine(dataRoot, "portraits")) { Report = AddLog };
+            PortraitFiles.Load(Portraits, Clock.UtcNow);
             PrivateWords = KnownWords;
             if (History.RecoveryError != null) AddLog("history recovery: " + History.RecoveryError);
         }
