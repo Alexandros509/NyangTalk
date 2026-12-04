@@ -1,0 +1,5 @@
+{
+  "ko": "2026-12-04 게임 업데이트 후 멈춘 상자 자동 열기를 새 게임 파일에서 다시 허용합니다. 설정 → 연결 → 연결 설치·업데이트에서 연결 구성요소 0.1.8을 적용하고 게임을 재시작하세요. 대화·로비 기능은 업데이트 전후 모두 그대로 동작합니다.",
+  "en": "Chest auto-open, paused by the 2026-12-04 game update, is allowed again for the new game files. Apply game connector 0.1.8 in Settings → Connection → Install/update connection and restart the game. Chat and lobby features work as before.",
+  "ja": "2026-12-04のゲーム更新で停止した宝箱の自動オープンを、新しいゲームファイルで再び許可します。設定 → 接続 → 接続のインストール・更新で接続コンポーネント0.1.8を適用し、ゲームを再起動してください。会話・ロビー機能はこれまでどおり動作します。"
+}
