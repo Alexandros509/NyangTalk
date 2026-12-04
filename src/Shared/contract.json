@@ -4,6 +4,18 @@
   "verified_fingerprints": [],
   "automation_profiles": [
     {
+      "id": "windows-supported-20261204",
+      "files": {
+        "BongoCat_Data/Managed/Assembly-CSharp.dll": "e68a8b53b6f5b4c03e4dccd685126e34718b523997db539f0d42f5d6b1da2335",
+        "BongoCat_Data/Managed/com.rlabrecque.steamworks.net.dll": "fbcc85ef09622d4eb454b1b9c30a3426bba23b4c6f2f9b7187f4378ca4fa07fd",
+        "BongoCat_Data/Managed/Heathen.Steamworks.dll": "e879d72caf1e12cd76b4eeb84a4d99362a0eb07da3a27ccc11fea486f4dd8fa0",
+        "BongoCat_Data/Managed/UnityEngine.CoreModule.dll": "bde76a50c34762a4970dcd5d01ba110e9bcb4a5e87dd4f510a3e5a1aec889d14",
+        "BongoCat_Data/Managed/Unity.Addressables.dll": "33abea9626a6286728eac4198b58445ea60d69c57badeda9278f5d47d957ae9a",
+        "BepInEx/unstripped/mscorlib.dll": "947db308d9d996456ff90bbb2c0812189240007a06148a4b953baa9f4b228b3e",
+        "BepInEx/core/0Harmony.dll": "1a21cc03424fc82c3dd1346905d16494536b9595ae4162228d99fb7c285c1031"
+      }
+    },
+    {
       "id": "windows-supported-20261202",
       "files": {
         "BongoCat_Data/Managed/Assembly-CSharp.dll": "be8765e79828a90ac31a38349d041cafe796ff952bc3c18f12df43d62081e33d",
