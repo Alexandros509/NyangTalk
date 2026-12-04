@@ -168,6 +168,8 @@ namespace NyangTalk.Domain.Preferences
             T("auto.status.Opening", "여는 중", "Opening", "開封中");
             T("auto.status.Paused", "일시 정지 ({0})", "Paused ({0})", "一時停止({0})");
             T("auto.status.Unsupported", "지원 안 됨 (게임 구조 변경)", "Unsupported (game structure changed)", "非対応(ゲーム構造の変更)");
+            T("auto.status.ComponentUpdate", "연결 구성요소 업데이트 필요", "Connector update needed", "接続コンポーネントの更新が必要");
+            T("auto.componentUpdate", "설치된 연결 구성요소가 냥톡에 들어 있는 것보다 오래돼서 자동 상자가 멈췄어요. 연결 설치·업데이트로 새 구성요소를 설치하면 현재 게임 파일에서도 쓸 수 있어요.", "Automatic chests stopped because the installed connector is older than the one in NyangTalk. Install the new one with Set up or update connection to use them with these game files.", "インストール済みの接続コンポーネントがNyangTalk同梱のものより古いため、自動開封が止まりました。「接続の設定・更新」で新しいものを入れると、現在のゲームファイルでも使えます。");
             T("auto.chest", "내 상자 자동 열기", "Open my chests automatically", "自分の宝箱を自動で開ける");
             T("auto.gifts", "다른 사람 상자 자동 열기", "Open other members' chests", "他の人の宝箱を自動で開ける");
             T("auto.giftsNotice", "켜면 내 포인트가 쓰이고 상대가 상자를 받아요. 켜는 것으로 위 위험 안내에 동의한 것으로 기록해요.", "Turning this on spends my points and the other person gets the chest. Turning it on records that you accepted the notice above.", "オンにすると自分のポイントが使われ、相手が宝箱を受け取ります。オンにすることで上のリスク案内に同意したものとして記録します。");

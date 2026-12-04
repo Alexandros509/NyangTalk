@@ -91,6 +91,13 @@ namespace NyangTalk.Domain.GameLink
             return true; // not judged yet: do not block, but the UI does not claim "verified"
         }
 
+        /// <summary>What the app's own (embedded) contract says about the installed game files; null when not checked.</summary>
+        public bool? StaticOf(FeatureArea a)
+        {
+            bool v;
+            return _static.TryGetValue(a, out v) ? v : (bool?)null;
+        }
+
         public bool SendLocked { get { return !IsAvailable(FeatureArea.ChatSend); } }
         public bool ReceiveWorks { get { return IsAvailable(FeatureArea.ChatReceive); } }
         public IEnumerable<FeatureArea> Broken { get { return Enum.GetValues(typeof(FeatureArea)).Cast<FeatureArea>().Where(a => !IsAvailable(a)); } }

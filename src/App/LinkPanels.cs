@@ -259,13 +259,8 @@ namespace NyangTalk.App
                 if (ran)
                 {
                     Notice(fp, "rechecked", _host.Prefs.L("link.gameUpdated"));
-                    _host.Emotes.Clear();
-                    // 50-SPEC 2장 / 70-SPEC 2.2: pictures belong to one game build; the component makes them again
-                    foreach (var dir in new[] { Exchange.EmoteDir, Exchange.PortraitDir })
-                    {
-                        var full = Path.Combine(_host.Exchange.Folder, dir);
-                        try { if (Directory.Exists(full)) Directory.Delete(full, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-                    }
+                    // 50-SPEC 2장 / 70-SPEC 2.2: emote and cat pictures are kept through a game change and replaced
+                    // when the component makes new ones, so earlier and saved conversations keep showing pictures
                 }
                 bool keptLoader = Installer.ForeignLoaderKept(Location.Saved ?? "");
                 if (keptLoader && report.Mix.Count > 0) { KeptSetupProblem = true; Notice(fp, "kept-mix", string.Format(_host.Prefs.L("install.keptSetupMix"), report.Mix.Count)); }
@@ -289,6 +284,21 @@ namespace NyangTalk.App
             _form.ShowNotice(fp + key, text);
         }
 
+        /// <summary>
+        /// The running game component stops chests on these game files, but the app's embedded contract accepts them and
+        /// the embedded component is newer: installing it is the fix, not waiting for a support update (95-SPEC 2.6).
+        /// </summary>
+        public bool ChestNeedsComponentUpdate()
+        {
+            var st = _host.Chat.Status;
+            if (st == null || _host.Chat.Areas.StaticOf(FeatureArea.Chest) != true) return false;
+            if (_host.Chat.Areas.IsAvailable(FeatureArea.Chest) && st.ChestState != "unsupported" && st.ChestReason != "unverified-build") return false;
+            NyangTalk.Domain.Update.SemVersion running, included;
+            if (!NyangTalk.Domain.Update.SemVersion.TryParse(Exchange.ComponentVersion, out included)) return false;
+            // a status without a readable version comes from a component older than any versioned one
+            return !NyangTalk.Domain.Update.SemVersion.TryParse(st.ProducerVersion, out running) || running.CompareTo(included) < 0;
+        }
+
         /// <summary>Status line for the sidebar: what the game component reports, never "working" without a report.</summary>
         public string AutomationStatus()
         {
@@ -297,7 +307,8 @@ namespace NyangTalk.App
             var st = _host.Chat.Status;
             var paused = AutomationPauseReason();
             string text;
-            if (!_host.Chat.Areas.IsAvailable(FeatureArea.Chest) || (st != null && st.ChestState == "unsupported")) text = L("auto.status.Unsupported");
+            if (ChestNeedsComponentUpdate()) text = L("auto.status.ComponentUpdate");
+            else if (!_host.Chat.Areas.IsAvailable(FeatureArea.Chest) || (st != null && st.ChestState == "unsupported")) text = L("auto.status.Unsupported");
             else if (paused != null) text = string.Format(L("auto.status.Paused"), paused);
             else if (st.ChestState == null) text = string.Format(L("auto.status.Paused"), L("auto.reason.permit"));
             else switch (st.ChestState)
@@ -766,6 +777,9 @@ namespace NyangTalk.App
             bool loaderNote = LoaderNotLoaded && state != LinkState.Connected;   // said even when no button can help
             if (state == LinkState.Connected && _host.Chat.Status != null && _host.Chat.Status.NeedsSendUpdate)
                 _form.Notices.Set(new NoticeEntry { Key = "link:send-component-update", Kind = NoticeKind.Connection, Text = L("send.componentUpdate"), ActionText = Busy ? null : L("flow.setup"), Action = Busy ? null : (Action)OpenConnectionSetup });
+            else if (state == LinkState.Connected && ChestNeedsComponentUpdate()
+                && (_host.Prefs.Settings.GetBool("auto.chest") || _host.Prefs.Settings.GetBool("auto.gifts")))
+                _form.Notices.Set(new NoticeEntry { Key = "link:chest-component-update", Kind = NoticeKind.Connection, Text = L("auto.status.ComponentUpdate"), ActionText = Busy ? null : L("flow.setup"), Action = Busy ? null : (Action)OpenConnectionSetup });
             else if (kind == NoticeActionKind.None && !loaderNote) _form.Notices.Clear(NoticeKind.Connection);
             else
             {
@@ -1085,6 +1099,7 @@ namespace NyangTalk.App
             if (key != "auto.chest" && key != "auto.gifts") return null;
             if (!_host.Prefs.Settings.GetBool(key)) return L("auto.status.Off");
             var st = _host.Chat.Status;
+            if (ChestNeedsComponentUpdate()) return L("auto.status.ComponentUpdate");
             if (!_host.Chat.Areas.IsAvailable(FeatureArea.Chest) || (st != null && st.ChestState == "unsupported")) return L("auto.status.Unsupported");
             var paused = AutomationPauseReason(key);
             if (paused != null) return string.Format(L("auto.status.Paused"), paused);
@@ -1125,7 +1140,12 @@ namespace NyangTalk.App
             page.Note(L("auto.risk"), true);            // fixed notice instead of a pop-up (2026-11-20 user decision)
             var state = _host.Chat.Status;
             bool unsupported = !_host.Chat.Areas.IsAvailable(FeatureArea.Chest) || (state != null && (state.ChestState == "unsupported" || state.ChestReason == "unverified-build"));
-            if (unsupported)
+            if (ChestNeedsComponentUpdate())
+            {
+                page.Note(L("auto.componentUpdate"), true);
+                if (!Busy) page.Buttons(page.Button(L("flow.setup"), OpenConnectionSetup, null));
+            }
+            else if (unsupported)
             {
                 page.Note(L(LastCheckedStatus == UpdateStatus.NoUpdate ? "flow.supportWait" : "flow.supportNeeded"), true);
                 if (LastCheckedStatus != UpdateStatus.NoUpdate) page.Buttons(page.Button(L("flow.checkUpdate"), () => _form.OpenSettings("about"), null));

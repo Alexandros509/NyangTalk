@@ -330,7 +330,8 @@ namespace NyangTalk.GameLink
         private Dictionary<string, object> EmoteStatus()
         {
             var d = new Dictionary<string, object>();
-            foreach (var kv in _emotes.Done) d[kv.Key] = new Dictionary<string, object> { { "file", kv.Value }, { "name", EmoteNameOrNull(kv.Key) } };
+            // only files that still exist; a missing one is queued again (the app keeps showing its last copy meanwhile)
+            foreach (var kv in _emotes.Available()) d[kv.Key] = new Dictionary<string, object> { { "file", kv.Value }, { "name", EmoteNameOrNull(kv.Key) } };
             foreach (var kv in _emoteNames)
                 if (!d.ContainsKey(kv.Key)) d[kv.Key] = new Dictionary<string, object> { { "file", null }, { "name", kv.Value }, { "given_up", _emotes.GivenUp(kv.Key) } };
             return d;

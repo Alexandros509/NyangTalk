@@ -163,12 +163,33 @@ namespace NyangTalk.Tests
             for (int i = 0; i < 3; i++) { q.Failed("7"); q.Request("7"); if (i < 2) A.Eq("7", q.Next(), "retried after failure " + (i + 1)); }
             A.True(q.Next() == null, "given up after 3 failures");
             A.True(q.GivenUp("7"), "reported as given up");
-            files.Clear(); // game build changed: the app removed the cache folder
+            files.Clear(); // the picture file was deleted (by hand or by an older app)
             q.Request("5");
             A.Eq("5", q.Next(), "made again when the file is gone");
             q.Reset();
             q.Request("7");
             A.Eq("7", q.Next(), "a new game run tries again");
+        }
+
+        [Test("50-2.그림,70-2.2.2,0.1.15-그림유지")]
+        public static void AnnouncedPicturesAreCheckedAndAMissingFileIsMadeAgain()
+        {
+            var files = new HashSet<string>();
+            var q = new PictureQueue { FileExists = f => files.Contains(f) };
+            q.Request("5"); q.Request("7"); q.Next(); q.Next();
+            q.Succeeded("5", "emotes/5.png"); files.Add("emotes/5.png");
+            q.Succeeded("7", "emotes/7.png"); files.Add("emotes/7.png");
+            var all = q.Available();
+            A.Eq(2, all.Count, "both made pictures are announced while their files exist");
+            A.True(q.Next() == null, "nothing is queued while the files are there");
+            files.Remove("emotes/7.png");
+            var some = q.Available();
+            A.True(some.ContainsKey("5") && !some.ContainsKey("7"), "a deleted picture is not exported as a path");
+            A.Eq("7", q.Next(), "the next frame makes the deleted picture again");
+            A.True(q.Next() == null, "only once");
+            A.True(q.Available().Count == 1 && q.Next() == null, "asking again while it is queued does not queue it twice");
+            q.Succeeded("7", "emotes/7.png"); files.Add("emotes/7.png");
+            A.Eq(2, q.Available().Count, "the remade picture is announced again");
         }
     }
 

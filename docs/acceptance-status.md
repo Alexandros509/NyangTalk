@@ -2,10 +2,14 @@
 
 `build.ps1` 실행 때 자동으로 생성된다. 손으로 고치지 않는다.
 
-생성: 2026-12-04 10:28 · 통과 339 · 실패 0
+생성: 2026-12-04 11:31 · 통과 343 · 실패 0
 
 | 명세 항목 | 검사 |
 |---|---|
+| 0.1.15-그림유지 | PASS GameChangeKeepTests.GameChangeKeepsEmotePicturesNamesAndCatPictures<br>PASS PictureQueueTests.AnnouncedPicturesAreCheckedAndAMissingFileIsMadeAgain |
+| 0.1.15-바로가기 | PASS ShortcutTests.RealShellLinksUseTheFixedExecutableAndOriginalIconWithoutWatcherArguments |
+| 0.1.15-상자사유 | PASS GameChangeKeepTests.OlderConnectorThatStopsChestsAsksForTheConnectorUpdate |
+| 0.1.15-헤더DPI | PASS HeaderDpiTests.StatusLineFitsAt150To200PercentAndAfterMonitorMoves |
 | 01-2.1 | PASS StructureTests.ApplicationLayerDirection<br>PASS StructureTests.BoundedContextsExist<br>PASS StructureTests.DomainIsPure |
 | 01-2.2 | PASS VersionTests.SemVerPrecedenceExample |
 | 01-3 | PASS StructureTests.ForbiddenFeaturesAbsent |
@@ -44,7 +48,7 @@
 | 20-9.7 | PASS UpdateTests.SizeCaps |
 | 20-9.8 | PASS UpdateTests.FailedStartRollsBackAndIsNotRetried |
 | 20-9.9 | PASS UpdateTests.NextKeyAccepted |
-| 30-3 | PASS SettingsWindowTests.HeaderIconsTooltipsAndStatusLine<br>PASS StyleReferenceTests.ApprovedPaletteAndHeaderStatesMatch<br>PASS StyleReferenceTests.HeaderPaintSurvivesRepeatedStyleAndFontSizeChanges<br>PASS StyleReferenceTests.NoticeUsesQuietThemeSurfaceAndTypographyFitsEverySize |
+| 30-3 | PASS HeaderDpiTests.StatusLineFitsAt150To200PercentAndAfterMonitorMoves<br>PASS SettingsWindowTests.HeaderIconsTooltipsAndStatusLine<br>PASS StyleReferenceTests.ApprovedPaletteAndHeaderStatesMatch<br>PASS StyleReferenceTests.HeaderPaintSurvivesRepeatedStyleAndFontSizeChanges<br>PASS StyleReferenceTests.NoticeUsesQuietThemeSurfaceAndTypographyFitsEverySize |
 | 30-4.2 | PASS ScrollBarTests.ParticipantPillReadsAsAButton |
 | 30-5 | PASS ScrollBarTests.NoFocusFrameAfterAClick<br>PASS ScrollBarTests.SearchWindowsFollowTheTheme<br>PASS ScrollBarTests.TooltipStepsAsideAfterAClickAndNoSeam<br>PASS SettingsWindowTests.HeaderIconsTooltipsAndStatusLine |
 | 30-7 | PASS StyleReferenceTests.BubbleWidthMatchesRenderedGlyphsWithoutHiddenRightPadding<br>PASS StyleReferenceTests.OwnBubblesKeepTheirBaselineWithTimeAndAvatar |
@@ -87,8 +91,8 @@
 | 40-7.9 | PASS ExchangeTests.PartialLastLineIsNotRead<br>PASS ExchangeTests.SchemaMajorAndMinorRules<br>PASS ExchangeTests.StaleStatusShowsDisconnected<br>PASS GameLinkDomainTests.ExchangeCompatibilityRules |
 | 50-1 | PASS ChatSelectionTests.ContextMenuClicksKeepSelectionButLeavingTheWindowReleasesIt<br>PASS ChatSelectionTests.MessageSelectionTogglesOffAndBlankOrOutsideClicksReleaseAllEmphasis<br>PASS ConversationTests.ContinuationAndDateSeparators<br>PASS StyleReferenceTests.BubbleWidthMatchesRenderedGlyphsWithoutHiddenRightPadding<br>PASS StyleReferenceTests.MultilineDraftRoundTripsWithoutTreatingMarkupAsFormatting |
 | 50-1.선택 | PASS WindowTests.PartialSelectionCopyKeepAndRelease |
-| 50-2 | PASS EmoteHistoryTests.EmoteMetadataWriteFailureKeepsImagesUsableAndDoesNotRetryOnEveryFrame<br>PASS EmoteHistoryTests.EmoteNamesPersistAndMissingLiveEntriesCannotEraseCachedPictures<br>PASS EmoteHistoryTests.OldArchivedEmotesRenderTheirExistingImagesAfterRestartWithoutLiveMetadata |
-| 50-2.그림 | PASS FilterAndPictureAppTests.EmotePictureOrNameShown<br>PASS PictureQueueTests.OncePerKeyOnePerFrameAndThreeFailures |
+| 50-2 | PASS EmoteHistoryTests.EmoteMetadataWriteFailureKeepsImagesUsableAndDoesNotRetryOnEveryFrame<br>PASS EmoteHistoryTests.EmoteNamesPersistAndMissingLiveEntriesCannotEraseCachedPictures<br>PASS EmoteHistoryTests.OldArchivedEmotesRenderTheirExistingImagesAfterRestartWithoutLiveMetadata<br>PASS GameChangeKeepTests.GameChangeKeepsEmotePicturesNamesAndCatPictures |
+| 50-2.그림 | PASS FilterAndPictureAppTests.EmotePictureOrNameShown<br>PASS PictureQueueTests.AnnouncedPicturesAreCheckedAndAMissingFileIsMadeAgain<br>PASS PictureQueueTests.OncePerKeyOnePerFrameAndThreeFailures |
 | 50-3.묶기 | PASS OfflineRecordTests.TextOrEmoteBetweenMeowsStartsNewGroup |
 | 50-4 | PASS StorageTests.TailReadAndRooms |
 | 50-5 | PASS UiTests.SearchJumpsToUnpaintedRow |
@@ -116,8 +120,8 @@
 | 60-5.8 | PASS StorageTests.SaveFailureKeepsChangeAndWarns |
 | 70-1 | PASS SettingsWindowTests.NotificationPreviewLeavesUnreadAlone |
 | 70-2 | PASS ScrollBarTests.InitialsAreCentredInTheirCircle |
-| 70-2.2 | PASS AppearanceTests.ReplacedPortraitGrace<br>PASS PortraitKeepTests.ChangedLookReplacesThePictureAfterTheGrace |
-| 70-2.2.2 | PASS PictureQueueTests.OncePerKeyOnePerFrameAndThreeFailures |
+| 70-2.2 | PASS AppearanceTests.ReplacedPortraitGrace<br>PASS GameChangeKeepTests.GameChangeKeepsEmotePicturesNamesAndCatPictures<br>PASS PortraitKeepTests.ChangedLookReplacesThePictureAfterTheGrace |
+| 70-2.2.2 | PASS PictureQueueTests.AnnouncedPicturesAreCheckedAndAMissingFileIsMadeAgain<br>PASS PictureQueueTests.OncePerKeyOnePerFrameAndThreeFailures |
 | 70-2.3 | PASS StyleReferenceTests.OwnBubblesKeepTheirBaselineWithTimeAndAvatar |
 | 70-3 | PASS NotificationSettingsTests.NotificationContentFiltersFlashesAndBadgesWithoutChangingFocusRules<br>PASS NotificationSettingsTests.NotificationPreferencesPersistAndApplyBeforeReceivingWithoutAMainWindow<br>PASS NotificationSettingsTests.NotificationTargetEditorControlsActualBackgroundAlertsAndKeepsItsChoiceWhenOff |
 | 70-3.1 | PASS ConversationTests.NotificationRules |
@@ -132,6 +136,7 @@
 | 70-3.8 | PASS AppearanceTests.PicturesStayUntilRetentionOrClear<br>PASS PortraitKeepTests.ChangedLookReplacesThePictureAfterTheGrace<br>PASS PortraitKeepTests.LastPictureStaysAfterLeavingDisconnectRoomChangeRestartAndInArchives |
 | 70-3.9 | PASS AppearanceTests.PicturesStayUntilRetentionOrClear<br>PASS PortraitKeepTests.RetentionClearButtonAndDisplayOff |
 | 80-0 | PASS PanelAndLinkTests.AutomationNeedsNoPopUpAndKeepsTheNotice |
+| 80-1 | PASS GameChangeKeepTests.OlderConnectorThatStopsChestsAsksForTheConnectorUpdate |
 | 80-1.2.1 | PASS AutomationRuntimeTests.OwnChestsReceiveFreshPermitsOutsideALobby<br>PASS ChestAutomatonTests.OpensOnlyChosenReadyAffordableAfterDelay<br>PASS FilterAndPictureAppTests.PermitNeedsSwitchConsentAndConnection |
 | 80-1.2.2 | PASS ChestAutomatonTests.OpensOnlyChosenReadyAffordableAfterDelay |
 | 80-1.2.3 | PASS ChestAutomatonTests.OpensOnlyChosenReadyAffordableAfterDelay |
@@ -163,7 +168,7 @@
 | 90-1.4.3 | PASS SettingsWindowTests.NoTwoValueDropDowns |
 | 90-1.4.4 | PASS SettingsWindowTests.EverySettingHasATooltipInThreeLanguagesAndARow |
 | 90-1.4.5 | PASS SettingsWindowTests.RemovedItemsStayRemoved |
-| 90-1.5 | PASS PeopleTests.WindowSizeSteps<br>PASS SettingsWindowTests.WindowSizeStepsAndCustom<br>PASS StyleReferenceTests.HeaderPaintSurvivesRepeatedStyleAndFontSizeChanges |
+| 90-1.5 | PASS HeaderDpiTests.StatusLineFitsAt150To200PercentAndAfterMonitorMoves<br>PASS PeopleTests.WindowSizeSteps<br>PASS SettingsWindowTests.WindowSizeStepsAndCustom<br>PASS StyleReferenceTests.HeaderPaintSurvivesRepeatedStyleAndFontSizeChanges |
 | 90-1.6 | PASS PeopleTests.ThemesTextContrast<br>PASS ScrollBarTests.SearchWindowsFollowTheTheme<br>PASS SettingsWindowTests.DarkModeAppliesEverywhereAtOnce<br>PASS SettingsWindowTests.SettingsWindowFollowsThemeWithoutWindowsGrey |
 | 90-1.6.스크롤 | PASS ScrollBarTests.DrawnScrollBarsKeepWheelDragClickAndPageKeys<br>PASS ScrollBarTests.ScrollBarsFollowTheTheme |
 | 90-3 | PASS SettingsWindowTests.LanguageDefaultsToKorean<br>PASS StorageTests.TailReadAndRooms |
@@ -184,7 +189,7 @@
 | 95-2.3 | PASS HealthLogResendTests.UnconfirmedResendNeedsASecondPressRejectedDoesNot |
 | 95-2.4 | PASS HealthLogResendTests.HealthWarnsOnlyWhenTheAppMissesWhatTheComponentGot |
 | 95-2.5 | PASS HealthLogResendTests.LogFileRotatesAndKeepsNoPrivateData |
-| 95-2.6 | PASS ComponentErrorNoticeTests.HealthyStatusRemovesOldWarningAndLetsARecurrenceShowAgain<br>PASS HealthLogResendTests.LoaderNotLoadedIsNamedAndOffersReinstall<br>PASS HealthLogResendTests.ReconnectButtonShowsItsResultAndSurvivesUnreadableFiles<br>PASS PanelAndLinkTests.ConnectionProblemsShowOneActionOnTheNoticeLine<br>PASS PanelAndLinkTests.NoticeLinePriorityAndDismissal<br>PASS StyleReferenceTests.NoticeUsesQuietThemeSurfaceAndTypographyFitsEverySize |
+| 95-2.6 | PASS ComponentErrorNoticeTests.HealthyStatusRemovesOldWarningAndLetsARecurrenceShowAgain<br>PASS GameChangeKeepTests.OlderConnectorThatStopsChestsAsksForTheConnectorUpdate<br>PASS HealthLogResendTests.LoaderNotLoadedIsNamedAndOffersReinstall<br>PASS HealthLogResendTests.ReconnectButtonShowsItsResultAndSurvivesUnreadableFiles<br>PASS PanelAndLinkTests.ConnectionProblemsShowOneActionOnTheNoticeLine<br>PASS PanelAndLinkTests.NoticeLinePriorityAndDismissal<br>PASS StyleReferenceTests.NoticeUsesQuietThemeSurfaceAndTypographyFitsEverySize |
 | 95-2.7 | PASS GroupDTests.SavedRoomsGroupUngroupSearchExportAndRetention |
 | 95-2.8 | PASS GroupDTests.ParticipantsShowLastListInGreyWhenDisconnectedAndLiveWhenReconnected |
 | 95-2.9 | PASS GroupDTests.FirstRunAsksLanguageInWindowWithKoreanPreselectedAndOnceOnly |
@@ -266,7 +271,7 @@
 
 ## 측정값 (이 개발 PC에서 측정, 다른 PC 결과 아님)
 
-- 게임 구조 검사(실제 게임 파일 읽기 전용): 어셈블리 69개, 타입 10789개, 407 ms (목표 3,000 ms), 혼용 문제 0건
+- 게임 구조 검사(실제 게임 파일 읽기 전용): 어셈블리 69개, 타입 10789개, 385 ms (목표 3,000 ms), 혼용 문제 0건
 - 기본 밝게 원본 유지: subtext/window 대비 2.29:1 (4.5 기준 예외)
 - 기본 밝게 원본 유지: subtext/panel 대비 3.65:1 (4.5 기준 예외)
 - 기본 밝게 원본 유지: notice/pill 대비 3.31:1 (4.5 기준 예외)
@@ -282,7 +287,7 @@
 - 70-3.10 Compact/large cell 20 circle {X=18,Y=9,Width=10,Height=10} cat {X=15,Y=9,Width=16,Height=10}
 - scroll bar pictures: 72 (chat, saved rooms, participants, search; 6 themes x light/dark)
 - settings window pictures: 84 (6 themes x 2 x 7 categories), no Windows grey pixel
-- 3,000개 기록 읽기+묶기: 27 ms (목표 1,500 ms, 화면 그리기 제외), 관리 힙 증가 약 5 MB
+- 3,000개 기록 읽기+묶기: 22 ms (목표 1,500 ms, 화면 그리기 제외), 관리 힙 증가 약 5 MB
 - 내 말풍선 테스트(11pt): 실제 글자 폭 39px, 보이는 좌/우 여백 9/9px
 - 배치 계산 검사 조합 수: 1296 (너비 2 × 테마 6 × 채팅 모양 3 × 프리셋 4 × 색 위치 3 × 내 캐릭터 3)
-- 3,000개 표시(기록 읽기·묶기·배치·첫 그리기): 599 ms (목표 1,500 ms). 검사 프로세스 작업 집합 230 MB, 개인 바이트 174 MB — 검사 실행기 전체 값이라 앱 단독 값이 아님
+- 3,000개 표시(기록 읽기·묶기·배치·첫 그리기): 663 ms (목표 1,500 ms). 검사 프로세스 작업 집합 233 MB, 개인 바이트 176 MB — 검사 실행기 전체 값이라 앱 단독 값이 아님

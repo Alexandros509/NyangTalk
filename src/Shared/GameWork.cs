@@ -16,7 +16,7 @@ namespace NyangTalk.Shared
 
     /// <summary>
     /// One-picture-per-frame work list for emote icons (50-SPEC 2장) and cat portraits (70-SPEC 2.2.2): each key is made
-    /// once, a failed key is retried when asked again, and after 3 failures it is given up for this game build.
+    /// once, a failed key is retried when asked again, and after 3 failures it is given up for this game run.
     /// Used by the game component; tested with a fake game in the app tests.
     /// </summary>
     public sealed class PictureQueue
@@ -30,6 +30,21 @@ namespace NyangTalk.Shared
 
         public IDictionary<string, string> Done { get { return _done; } }
 
+        /// <summary>
+        /// Made pictures whose file is still there, for the status file. A picture whose file disappeared (deleted by
+        /// the app or by hand) is not announced; it is asked for again so the next frames make it anew.
+        /// </summary>
+        public Dictionary<string, string> Available()
+        {
+            var present = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var kv in new List<KeyValuePair<string, string>>(_done))
+            {
+                if (FileExists(kv.Value)) present[kv.Key] = kv.Value;
+                else Request(kv.Key);   // forgets the stale file and queues the key again
+            }
+            return present;
+        }
+
         /// <summary>Asks for a picture. Returns the file if already made (and still present).</summary>
         public string Request(string key)
         {
@@ -37,7 +52,7 @@ namespace NyangTalk.Shared
             if (_done.TryGetValue(key, out f))
             {
                 if (FileExists(f)) return f;
-                _done.Remove(key); // cache was cleared (e.g. game build changed): make it again
+                _done.Remove(key); // the file was deleted: make it again (the app no longer deletes pictures on a game change)
             }
             int fails;
             if (_failures.TryGetValue(key, out fails) && fails >= MaxFailures) return null;
@@ -65,7 +80,7 @@ namespace NyangTalk.Shared
 
         public bool GivenUp(string key) { int n; return _failures.TryGetValue(key, out n) && n >= MaxFailures; }
 
-        /// <summary>Game build changed: forget everything so pictures are made again.</summary>
+        /// <summary>A new game run: forget everything so pictures are made again (and replace the kept files).</summary>
         public void Reset() { _queue.Clear(); _queued.Clear(); _done.Clear(); _failures.Clear(); }
     }
 

@@ -56,8 +56,6 @@ namespace NyangTalk.Tests
             File.Delete(file);
             A.Eq<string>(null, restarted.Find("491").File, "actually missing image falls back to text");
             A.Eq("cached name", restarted.Find("491").Name, "fallback uses the saved name");
-            restarted.Clear();
-            A.Eq<EmoteInfo>(null, new EmoteCatalog(docs, Path.Combine(root, "exchange")).Find("491"), "game-build invalidation clears stale names");
         }
 
         [Test("50-2,history,emote-history")]

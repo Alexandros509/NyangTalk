@@ -223,7 +223,7 @@ namespace NyangTalk.App
         public bool BackgroundIoEnabled { get { return _pollIo != null; } }
         public void StartTimer()
         {
-            if (_pollIo == null) { _pollIo = new SingleFlightIo(); _uiHeartbeat = new UiHeartbeat(_host.AddLog); _host.Exchange.BackgroundWrites = true; _host.Emotes.BackgroundSaves = true; }
+            if (_pollIo == null) { _pollIo = new SingleFlightIo(); _uiHeartbeat = new UiHeartbeat(_host.AddLog); _host.Exchange.BackgroundWrites = true; }
             _timer.Start();
             _chat.UsePreparedRoomCache = true;
         }
@@ -471,9 +471,13 @@ namespace NyangTalk.App
             }
             Faces.Font = _headerPillFont ?? Font;
             Faces.Size = new Size(Faces.PreferredWidth, HeaderPill.HeightFor(Faces.Font));
+            int needHeight = HeaderHeightNeeded();
+            if (Header.Height != needHeight) Header.Height = needHeight;   // re-runs this layout at the new height
             var all = sidebar ? new Control[] { SearchButton, ReconnectButton, SettingsButton } : new Control[] { RoomsButton, SearchButton, ReconnectButton, SettingsButton };
             var hideOrder = sidebar ? new Control[] { Faces, ReconnectButton, SearchButton } : (pill ? new Control[] { ReconnectButton, RoomsButton, Faces, SearchButton } : new Control[] { ReconnectButton, RoomsButton, Faces });
-            int titleLeft = ExpandButton.Visible ? 44 : 10;
+            // the title starts after the expand button at any display scale (the button grows with it)
+            ExpandButton.Location = new Point(DisplayScale.Pixels(4, DeviceDpiSafe), Math.Max(2, (Header.ClientSize.Height - ExpandButton.Height) / 2));
+            int titleLeft = ExpandButton.Visible ? ExpandButton.Right + DisplayScale.Pixels(6, DeviceDpiSafe) : DisplayScale.Pixels(10, DeviceDpiSafe);
             int width = Header.ClientSize.Width;
             Overflow.Clear();
             Func<int> titleRoom = () =>
@@ -496,7 +500,7 @@ namespace NyangTalk.App
             if (Faces.Visible) { right -= Faces.Width + gap; Faces.Location = new Point(Math.Max(10, right), (Header.ClientSize.Height - Faces.Height) / 2); }
             int titleWidth = Math.Max(40, right - titleLeft - 6);
             bool centered = _prefsStyle != null && _prefsStyle.Preset == DesignPreset.Mobile;
-            int titleH = RoomTitle.Font.Height + 2, subH = RoomSub.Font.Height + 2;
+            int titleH = LineHeight(RoomTitle.Font), subH = LineHeight(RoomSub.Font);
             int top = Math.Max(2, (Header.ClientSize.Height - titleH - subH) / 2);
             RoomTitle.SetBounds(titleLeft, top, titleWidth, titleH);
             RoomSub.SetBounds(titleLeft, top + titleH, titleWidth, subH);
@@ -809,7 +813,7 @@ namespace NyangTalk.App
             RoomTitle.Font = Fonts.Create(s.FontFamily, Math.Max(s.FontSize + 1, subPt + 2), FontStyle.Bold);
             RoomTitle.ForeColor = RenderStyle.C(th.Text);
             RoomSub.BackColor = Header.BackColor; RoomTitle.BackColor = Header.BackColor;
-            Header.Height = Math.Max(50, RoomTitle.Font.Height + RoomSub.Font.Height + 14);
+            Header.Height = HeaderHeightNeeded();
             SetTips();
             CurrentRoomButton.FlatAppearance.BorderColor = RenderStyle.C(th.Border);
             GlobalSearchButton.FlatAppearance.BorderColor = RenderStyle.C(th.Border);
@@ -924,7 +928,40 @@ namespace NyangTalk.App
             finally { _applyingSize = false; }
         }
 
-        public int DeviceDpiSafe { get { try { return DeviceDpi > 0 ? DeviceDpi : 96; } catch (Exception) { return 96; } } }
+        public int DeviceDpiSafe { get { if (DpiOverride != null) return DpiOverride(); try { return DeviceDpi > 0 ? DeviceDpi : 96; } catch (Exception) { return 96; } } }
+        /// <summary>Tests only: the display scale a monitor move would give (DeviceDpi cannot be set without a real monitor).</summary>
+        public Func<int> DpiOverride;
+
+        /// <summary>One line of a header label as drawn: the measured Hangul and Latin line, never less than the font height.</summary>
+        private static int LineHeight(Font font)
+        {
+            return Math.Max(font.Height, TextLayout.MeasureText("냥Ag", font, Size.Empty, TextLayout.Flags).Height) + 2;
+        }
+
+        /// <summary>
+        /// 30-SPEC 3장: the header fits the room name, the status line under it and the buttons at the current fonts and
+        /// display scale. Recomputed on every header layout, so a monitor move or a scale change never clips the status line.
+        /// </summary>
+        public int HeaderHeightNeeded()
+        {
+            int dpi = DeviceDpiSafe;
+            int text = LineHeight(RoomTitle.Font) + LineHeight(RoomSub.Font) + DisplayScale.Pixels(10, dpi);
+            int buttons = new Control[] { SettingsButton, Faces }.Max(c => c.Height) + DisplayScale.Pixels(8, dpi);
+            return Math.Max(DisplayScale.Pixels(50, dpi), Math.Max(text, buttons));
+        }
+
+        /// <summary>After Windows moved the window to a monitor with another scale (PerMonitorV2) and WinForms rescaled it.</summary>
+        public void AfterDisplayScaleChanged()
+        {
+            LayoutHeader(); LayoutComposer();
+            Chat.InvalidateLayout(); Invalidate(true);
+        }
+
+        protected override void OnDpiChanged(DpiChangedEventArgs e)
+        {
+            base.OnDpiChanged(e);   // WinForms scales the controls and their fonts first
+            AfterDisplayScaleChanged();
+        }
 
         /// <summary>The user dragged the window: the step shows "직접 조절" unless the size still equals the step.</summary>
         public void OnUserResized()

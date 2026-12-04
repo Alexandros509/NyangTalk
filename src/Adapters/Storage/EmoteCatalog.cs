@@ -16,7 +16,6 @@ namespace NyangTalk.Adapters.Storage
         private readonly object _gate = new object();
         private readonly object _saveGate = new object();
         private int _revision;
-        public bool BackgroundSaves;
         private readonly Dictionary<string, string> _names = new Dictionary<string, string>();
         private readonly Dictionary<string, bool> _pictures = new Dictionary<string, bool>();
         private bool _dirty;
@@ -67,12 +66,6 @@ namespace NyangTalk.Adapters.Storage
                 if (changed) _generation++;
             }
             SavePending(); return changed;
-        }
-
-        public void Clear()
-        {
-            lock (_gate) { _names.Clear(); _pictures.Clear(); _generation++; _revision++; _dirty = true; _retryAt = DateTime.MinValue; }
-            if (BackgroundSaves) System.Threading.ThreadPool.QueueUserWorkItem(_ => SavePending()); else SavePending();
         }
 
         private void SavePending()
