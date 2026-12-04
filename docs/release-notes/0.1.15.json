@@ -1,0 +1,5 @@
+{
+  "ko": "게임 업데이트 뒤에도 이전 대화의 이모티콘 그림이 글자로 바뀌지 않습니다. 연결 구성요소가 앱보다 오래되면 안내 줄에 알리고 설정 → 연결에 설치·최신 버전을 보여 줍니다. 화면 배율이 다른 모니터로 옮겨도 상단 바가 겹치지 않습니다. 연결 구성요소 0.1.9를 설치하고 게임을 재시작하세요.",
+  "en": "Emote pictures in earlier chats no longer turn into text after a game update. When the game connector is older than the app, the notice bar says so and Settings → Connection shows the installed and latest versions. The header no longer overlaps when moving between monitors with different scaling. Install connector 0.1.9 and restart the game.",
+  "ja": "ゲーム更新後も以前の会話の絵文字画像が文字に変わりません。接続コンポーネントがアプリより古いとお知らせ行に表示し、設定 → 接続にインストール済み・最新のバージョンを表示します。拡大率の違うモニターへ移しても上部バーが重なりません。接続コンポーネント0.1.9をインストールし、ゲームを再起動してください。"
+}
