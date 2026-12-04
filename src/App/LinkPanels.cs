@@ -56,6 +56,7 @@ namespace NyangTalk.App
             Installer.Precheck = g => GameCheck.Run(g, DoorstopOverride(g), ContractJson(), null);
             ConfirmRestart = owner => MessageBox.Show(owner, host.Prefs.L("install.restartConfirm"), "NyangTalk", MessageBoxButtons.OKCancel, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1) == DialogResult.OK;
             Parking = new ModParking(host.Docs, Path.Combine(host.DataRoot, "parked-mods")) { GameRunning = () => Game.IsRunning };
+            InstalledComponentVersion = () => { try { var rec = Installer.LoadRecord(); return rec == null ? null : rec.ComponentVersion; } catch (InvalidDataException) { return null; } };
             Parking.Owned = () => { try { var rec = Installer.LoadRecord(); return rec == null ? Enumerable.Empty<string>() : rec.Files.Select(f => f.RelativePath).ToList(); } catch (InvalidDataException) { return null; } };   // unknown: nothing moves
             Game = new RealGameControl { ExePath = System.Windows.Forms.Application.ExecutablePath, DataFolder = host.DataRoot };
             Location = new GameLocationService(new GameLocator(new RealLocatorEnv()), () => host.Prefs.Settings.Get("link.gameDir"), v => host.Prefs.Settings.Set("link.gameDir", v));
@@ -299,6 +300,84 @@ namespace NyangTalk.App
             return !NyangTalk.Domain.Update.SemVersion.TryParse(st.ProducerVersion, out running) || running.CompareTo(included) < 0;
         }
 
+        // ---------------------------------------------------------------- connector version notice (0.1.15)
+
+        /// <summary>The connector version in this app; a field so tests can stand for a later app.</summary>
+        public string IncludedComponentVersion = Exchange.ComponentVersion;
+        /// <summary>The installed connector version from the install record (null: not installed or unreadable).</summary>
+        public Func<string> InstalledComponentVersion;
+        private string _installedVersionCache;
+        private DateTime _installedVersionAt = DateTime.MinValue;
+        private List<string> _connectorDismissed;   // oldest first
+        public const string ConnectorNoticeDoc = "connector-notice";
+
+        private string InstalledVersionCached()
+        {
+            var now = UtcNow();
+            if (now - _installedVersionAt > TimeSpan.FromSeconds(5) || now < _installedVersionAt) { _installedVersionCache = InstalledComponentVersion(); _installedVersionAt = now; }
+            return _installedVersionCache;
+        }
+
+        private static bool Older(string version, NyangTalk.Domain.Update.SemVersion than)
+        {
+            NyangTalk.Domain.Update.SemVersion v;
+            return !NyangTalk.Domain.Update.SemVersion.TryParse(version, out v) || v.CompareTo(than) < 0;   // unreadable counts as oldest
+        }
+
+        /// <summary>
+        /// 95-SPEC 2.6 one line: the running connector (status producer_version) is older than the one in this app. Only
+        /// while connected and not installing, because otherwise the running version is unknown. When the newer files
+        /// are already installed, only a game restart is missing.
+        /// </summary>
+        public NoticeEntry ConnectorUpdateNotice()
+        {
+            var st = _host.Chat.Status;
+            if (Busy || _host.Chat.Link != LinkState.Connected || st == null) return null;
+            NyangTalk.Domain.Update.SemVersion included;
+            if (!NyangTalk.Domain.Update.SemVersion.TryParse(IncludedComponentVersion, out included) || !Older(st.ProducerVersion, included)) return null;
+            // a status without a readable version is not Connected (ExchangeCompatibility), so this is a real version
+            var running = st.ProducerVersion;
+            var installed = InstalledVersionCached();
+            if (installed != null && !Older(installed, included))
+                return new NoticeEntry { Key = "link:connector-restart:" + running + ">" + IncludedComponentVersion, Kind = NoticeKind.Connection, Text = string.Format(L("link.connectorRestart"), running, IncludedComponentVersion) };
+            var from = installed ?? running;
+            return new NoticeEntry
+            {
+                Key = "link:connector-update:" + from + ">" + IncludedComponentVersion, Kind = NoticeKind.Connection,
+                Text = string.Format(L("link.connectorUpdate"), from, IncludedComponentVersion), ActionText = L("flow.setup"), Action = OpenConnectionSetup
+            };
+        }
+
+        /// <summary>A closed notice stays closed for the same (installed → included) pair, also after the app restarts.</summary>
+        private void ShowConnectorUpdate(NoticeEntry e)
+        {
+            if (_connectorDismissed == null)
+            {
+                _connectorDismissed = new List<string>();
+                string broken; var saved = _host.Docs.Load(ConnectorNoticeDoc, out broken);
+                if (broken != null) _host.AddLog("connector notice: closed notices could not be read (" + broken + "); they may show again");
+                object keys;
+                if (saved != null && saved.TryGetValue("closed", out keys) && keys is IList<object>)
+                    foreach (var k in (IList<object>)keys) if (k is string) _connectorDismissed.Add((string)k);
+            }
+            if (_connectorDismissed.Contains(e.Key)) _form.Notices.Dismiss(e.Key);
+            _form.Notices.Set(e);
+            if (_form.Notices.IsDismissed(e.Key) && !_connectorDismissed.Contains(e.Key))
+            {
+                _connectorDismissed.Add(e.Key);
+                if (_connectorDismissed.Count > 20) _connectorDismissed.RemoveRange(0, _connectorDismissed.Count - 20);
+                var keep = _connectorDismissed.Select(k => (object)k).ToList();
+                if (!_host.Docs.Save(ConnectorNoticeDoc, new Dictionary<string, object> { { "closed", keep } })) _host.AddLog("connector notice: could not save the closed state");
+            }
+        }
+
+        /// <summary>Settings → 연결: "설치됨 0.1.7 · 최신 0.1.9".</summary>
+        public string ConnectorVersionsText()
+        {
+            var installed = InstalledComponentVersion();
+            return string.Format(L("link.connectorVersions"), installed ?? L("link.versionNone"), IncludedComponentVersion);
+        }
+
         /// <summary>Status line for the sidebar: what the game component reports, never "working" without a report.</summary>
         public string AutomationStatus()
         {
@@ -509,6 +588,7 @@ namespace NyangTalk.App
             var dot = new StatusDot { Text = _form.LinkText() + (Status.Length > 0 ? " · " + Status : ""), State = _host.Chat.Link == LinkState.Connected ? 2 : (_host.Chat.Link == LinkState.Waiting || _host.Chat.Link == LinkState.Disconnected ? 1 : 0) };
             page.Custom(dot, w => dot.HeightFor(w));
             page.Note(L("set.link.gameDir") + ": " + (GameDir ?? "—"), false);
+            page.Note(ConnectorVersionsText(), false).Name = "connector-versions";
 
             page.Heading(L("group.linkDaily"));
             ConnectionSetupPage(page);
@@ -780,7 +860,11 @@ namespace NyangTalk.App
             else if (state == LinkState.Connected && ChestNeedsComponentUpdate()
                 && (_host.Prefs.Settings.GetBool("auto.chest") || _host.Prefs.Settings.GetBool("auto.gifts")))
                 _form.Notices.Set(new NoticeEntry { Key = "link:chest-component-update", Kind = NoticeKind.Connection, Text = L("auto.status.ComponentUpdate"), ActionText = Busy ? null : L("flow.setup"), Action = Busy ? null : (Action)OpenConnectionSetup });
-            else if (kind == NoticeActionKind.None && !loaderNote) _form.Notices.Clear(NoticeKind.Connection);
+            else if (kind == NoticeActionKind.None && !loaderNote)
+            {
+                var connector = ConnectorUpdateNotice();
+                if (connector != null) ShowConnectorUpdate(connector); else _form.Notices.Clear(NoticeKind.Connection);
+            }
             else
             {
                 var text = ConnectionText(kind, state);

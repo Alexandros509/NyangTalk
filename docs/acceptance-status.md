@@ -2,10 +2,11 @@
 
 `build.ps1` 실행 때 자동으로 생성된다. 손으로 고치지 않는다.
 
-생성: 2026-12-04 11:31 · 통과 343 · 실패 0
+생성: 2026-12-04 11:49 · 통과 347 · 실패 0
 
 | 명세 항목 | 검사 |
 |---|---|
+| 0.1.15-구성요소알림 | PASS ConnectorNoticeTests.ClosingKeepsTheSamePairQuietUntilTheAppCarriesANewerConnector<br>PASS ConnectorNoticeTests.NoticeWrapsInNarrowWindowsInEveryLanguageAndSettingsShowBothVersions<br>PASS ConnectorNoticeTests.OlderRunningConnectorShowsOneLineWithTheSetupButton<br>PASS ConnectorNoticeTests.SameVersionOrUnknownGameShowsNothingAndInstalledFilesAskOnlyForARestart |
 | 0.1.15-그림유지 | PASS GameChangeKeepTests.GameChangeKeepsEmotePicturesNamesAndCatPictures<br>PASS PictureQueueTests.AnnouncedPicturesAreCheckedAndAMissingFileIsMadeAgain |
 | 0.1.15-바로가기 | PASS ShortcutTests.RealShellLinksUseTheFixedExecutableAndOriginalIconWithoutWatcherArguments |
 | 0.1.15-상자사유 | PASS GameChangeKeepTests.OlderConnectorThatStopsChestsAsksForTheConnectorUpdate |
@@ -189,7 +190,7 @@
 | 95-2.3 | PASS HealthLogResendTests.UnconfirmedResendNeedsASecondPressRejectedDoesNot |
 | 95-2.4 | PASS HealthLogResendTests.HealthWarnsOnlyWhenTheAppMissesWhatTheComponentGot |
 | 95-2.5 | PASS HealthLogResendTests.LogFileRotatesAndKeepsNoPrivateData |
-| 95-2.6 | PASS ComponentErrorNoticeTests.HealthyStatusRemovesOldWarningAndLetsARecurrenceShowAgain<br>PASS GameChangeKeepTests.OlderConnectorThatStopsChestsAsksForTheConnectorUpdate<br>PASS HealthLogResendTests.LoaderNotLoadedIsNamedAndOffersReinstall<br>PASS HealthLogResendTests.ReconnectButtonShowsItsResultAndSurvivesUnreadableFiles<br>PASS PanelAndLinkTests.ConnectionProblemsShowOneActionOnTheNoticeLine<br>PASS PanelAndLinkTests.NoticeLinePriorityAndDismissal<br>PASS StyleReferenceTests.NoticeUsesQuietThemeSurfaceAndTypographyFitsEverySize |
+| 95-2.6 | PASS ComponentErrorNoticeTests.HealthyStatusRemovesOldWarningAndLetsARecurrenceShowAgain<br>PASS ConnectorNoticeTests.ClosingKeepsTheSamePairQuietUntilTheAppCarriesANewerConnector<br>PASS ConnectorNoticeTests.NoticeWrapsInNarrowWindowsInEveryLanguageAndSettingsShowBothVersions<br>PASS ConnectorNoticeTests.OlderRunningConnectorShowsOneLineWithTheSetupButton<br>PASS ConnectorNoticeTests.SameVersionOrUnknownGameShowsNothingAndInstalledFilesAskOnlyForARestart<br>PASS GameChangeKeepTests.OlderConnectorThatStopsChestsAsksForTheConnectorUpdate<br>PASS HealthLogResendTests.LoaderNotLoadedIsNamedAndOffersReinstall<br>PASS HealthLogResendTests.ReconnectButtonShowsItsResultAndSurvivesUnreadableFiles<br>PASS PanelAndLinkTests.ConnectionProblemsShowOneActionOnTheNoticeLine<br>PASS PanelAndLinkTests.NoticeLinePriorityAndDismissal<br>PASS StyleReferenceTests.NoticeUsesQuietThemeSurfaceAndTypographyFitsEverySize |
 | 95-2.7 | PASS GroupDTests.SavedRoomsGroupUngroupSearchExportAndRetention |
 | 95-2.8 | PASS GroupDTests.ParticipantsShowLastListInGreyWhenDisconnectedAndLiveWhenReconnected |
 | 95-2.9 | PASS GroupDTests.FirstRunAsksLanguageInWindowWithKoreanPreselectedAndOnceOnly |
@@ -225,6 +226,7 @@
 | flow | PASS UxWorkflowTests.LobbyLookupConfirmationJoinAndLeaveUseActualGameState |
 | fonts | PASS DistributionTests.BundledFontsRemainUsableAfterOtherFamiliesLoadAndGarbageCollection |
 | history | PASS EmoteHistoryTests.EmoteMetadataWriteFailureKeepsImagesUsableAndDoesNotRetryOnEveryFrame<br>PASS EmoteHistoryTests.EmoteNamesPersistAndMissingLiveEntriesCannotEraseCachedPictures<br>PASS EmoteHistoryTests.OldArchivedEmotesRenderTheirExistingImagesAfterRestartWithoutLiveMetadata |
+| i18n | PASS ConnectorNoticeTests.NoticeWrapsInNarrowWindowsInEveryLanguageAndSettingsShowBothVersions |
 | install | PASS ModParkingTests.NyangTalkRuntimeFilesDoNotOfferArchivingItsOwnInstallation<br>PASS ModParkingTests.UnifiedPreviewDetectsChangedFilesAndRefusesDuplicateWork |
 | integrity | PASS ConnectionLifecycleTests.GameAndRoomChangesDuringReadNeverApplyOldRowsToTheNewRoom<br>PASS ConnectionLifecycleTests.NativeBubbleAndObservedNetworkEntryAreDifferentEvidence<br>PASS ConnectionLifecycleTests.OneIoJobRunsWithoutBlockingTheCallerAndCancellationSuppressesCallbacks<br>PASS ConnectionLifecycleTests.PermitWriteFailureDoesNotBlockChatAndUncertainWritesAreNotRetried<br>PASS ConnectionLifecycleTests.PreparedMessagesAreDurableBeforeUiApplicationAndArchiveViewsStaySeparate<br>PASS ConnectionLifecycleTests.QueuedWritesAreBoundedAndOldGameContextNeverWritesARequest<br>PASS ConnectionLifecycleTests.RealWindowStaysResponsiveDuringSlowHistoryAndReconnectWaitsForAFreshPoll<br>PASS ConnectionLifecycleTests.ReplacedClearedAndDisabledBusesHaveExactlyOneActiveHandler<br>PASS ConnectionLifecycleTests.UiApplyFailureIsReportedAndDoesNotOccupyTheWorkerForever<br>PASS DistributionTests.BundledFontsRemainUsableAfterOtherFamiliesLoadAndGarbageCollection<br>PASS FileBoundaryAndRecoveryTests.AFileCreatedDuringRestoreIsNeverDeletedAndTheArchiveStaysRecoverable<br>PASS FileBoundaryAndRecoveryTests.AutomationRequiresApprovedBytesAndKeepsThemStableWhileEnabled<br>PASS FileBoundaryAndRecoveryTests.ConcurrentInstallerIsBlockedByTheGameScopedMutex<br>PASS FileBoundaryAndRecoveryTests.DirectoryLeasePreventsAPathSwapUntilTheMutationEnds<br>PASS FileBoundaryAndRecoveryTests.InterruptedInstallRecoversFilesAndOwnershipBeforeAnotherInstall<br>PASS FileBoundaryAndRecoveryTests.RecoveryPreservesAnUnexpectedUserChange<br>PASS FileBoundaryAndRecoveryTests.RootAndNestedJunctionsNeverMoveTheOutsideSentinel<br>PASS ReceiveIntegrityTests.AuxiliaryFilesStayBoundedAndDamageCannotStarveLaterResults<br>PASS ReceiveIntegrityTests.DamagedRecordIsQuarantinedAndRepairReplaysOnceAcrossRestart<br>PASS ReceiveIntegrityTests.HistoryAppendRecoversAtEveryDurabilityBoundaryWithoutDuplicateMessages<br>PASS ReceiveIntegrityTests.IncompleteDurableAppendIsRepairedButForeignChangesAreKept<br>PASS ReceiveIntegrityTests.PartialLossIsDetectedEvenWhileMessagesContinueAndCanRecover<br>PASS ReceiveIntegrityTests.ReadsHaveByteAndRowLimitsAndRecoverAfterAnOversizedLine<br>PASS ReceiveIntegrityTests.ReceiptCacheDamageAndOlderAppWritesRebuildFromAuthoritativeHistory<br>PASS ReceiveIntegrityTests.StartupFinishesPendingHistoryEvenWithoutAnActiveGame<br>PASS ReceiveIntegrityTests.ValidJsonWithChangedMessageBytesIsQuarantinedByItsChecksum<br>PASS RequestIntegrityTests.AFullLedgerDoesNotForgetStillValidCommands<br>PASS RequestIntegrityTests.ExecutionRequiresTheCurrentGenerationAndAUniqueMatchingId<br>PASS RequestIntegrityTests.JsonRejectsAmbiguousKeysAndExcessiveNesting<br>PASS RequestIntegrityTests.SignedContextCannotBeChangedAndLegacyRequestsNeverExecute<br>PASS RuntimeContractIntegrityTests.StructuredEmoteCallbacksAndRuntimeSignaturesMatchTheGameContract<br>PASS UpdateIntegrityTests.AFailedLaterCheckKeepsTheReadyBanner<br>PASS UpdateIntegrityTests.ASequenceCannotBeReusedForDifferentSignedMetadata<br>PASS UpdateIntegrityTests.DamagedTrustStateAndAnOldCheckCannotWeakenAcceptedSequence<br>PASS UpdateIntegrityTests.EmbeddedNextKeyWorksButAnAnnouncedUnknownKeyIsNotTrusted<br>PASS UpdateIntegrityTests.SignedExpiryFutureClockAndFormatRollbackAreDifferentFailures<br>PASS UpdateIntegrityTests.StageFailureKeepsThePreviouslyReadyAssetAndReportsItsPhase |
 | late-result | PASS UxWorkflowTests.LateResultsCannotMoveANewerRoomOrResendAnUnknownRequest |
@@ -271,7 +273,7 @@
 
 ## 측정값 (이 개발 PC에서 측정, 다른 PC 결과 아님)
 
-- 게임 구조 검사(실제 게임 파일 읽기 전용): 어셈블리 69개, 타입 10789개, 385 ms (목표 3,000 ms), 혼용 문제 0건
+- 게임 구조 검사(실제 게임 파일 읽기 전용): 어셈블리 69개, 타입 10789개, 290 ms (목표 3,000 ms), 혼용 문제 0건
 - 기본 밝게 원본 유지: subtext/window 대비 2.29:1 (4.5 기준 예외)
 - 기본 밝게 원본 유지: subtext/panel 대비 3.65:1 (4.5 기준 예외)
 - 기본 밝게 원본 유지: notice/pill 대비 3.31:1 (4.5 기준 예외)
@@ -287,7 +289,7 @@
 - 70-3.10 Compact/large cell 20 circle {X=18,Y=9,Width=10,Height=10} cat {X=15,Y=9,Width=16,Height=10}
 - scroll bar pictures: 72 (chat, saved rooms, participants, search; 6 themes x light/dark)
 - settings window pictures: 84 (6 themes x 2 x 7 categories), no Windows grey pixel
-- 3,000개 기록 읽기+묶기: 22 ms (목표 1,500 ms, 화면 그리기 제외), 관리 힙 증가 약 5 MB
+- 3,000개 기록 읽기+묶기: 21 ms (목표 1,500 ms, 화면 그리기 제외), 관리 힙 증가 약 5 MB
 - 내 말풍선 테스트(11pt): 실제 글자 폭 39px, 보이는 좌/우 여백 9/9px
 - 배치 계산 검사 조합 수: 1296 (너비 2 × 테마 6 × 채팅 모양 3 × 프리셋 4 × 색 위치 3 × 내 캐릭터 3)
-- 3,000개 표시(기록 읽기·묶기·배치·첫 그리기): 663 ms (목표 1,500 ms). 검사 프로세스 작업 집합 233 MB, 개인 바이트 176 MB — 검사 실행기 전체 값이라 앱 단독 값이 아님
+- 3,000개 표시(기록 읽기·묶기·배치·첫 그리기): 672 ms (목표 1,500 ms). 검사 프로세스 작업 집합 236 MB, 개인 바이트 177 MB — 검사 실행기 전체 값이라 앱 단독 값이 아님

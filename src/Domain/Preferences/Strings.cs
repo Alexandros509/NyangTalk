@@ -168,6 +168,10 @@ namespace NyangTalk.Domain.Preferences
             T("auto.status.Opening", "여는 중", "Opening", "開封中");
             T("auto.status.Paused", "일시 정지 ({0})", "Paused ({0})", "一時停止({0})");
             T("auto.status.Unsupported", "지원 안 됨 (게임 구조 변경)", "Unsupported (game structure changed)", "非対応(ゲーム構造の変更)");
+            T("link.connectorUpdate", "연결 구성요소 업데이트 있음 ({0} → {1}) · 게임 재시작 필요", "Connector update available ({0} → {1}) · game restart needed", "接続コンポーネントの更新があります({0} → {1})· ゲームの再起動が必要");
+            T("link.connectorRestart", "게임 재시작 필요 · 연결 구성요소 {1} 설치됨 (실행 중 {0})", "Game restart needed · connector {1} is installed (running {0})", "ゲームの再起動が必要 · 接続コンポーネント {1} はインストール済み(実行中 {0})");
+            T("link.connectorVersions", "연결 구성요소: 설치됨 {0} · 최신 {1}", "Connector: installed {0} · latest {1}", "接続コンポーネント: インストール済み {0} · 最新 {1}");
+            T("link.versionNone", "없음", "none", "なし");
             T("auto.status.ComponentUpdate", "연결 구성요소 업데이트 필요", "Connector update needed", "接続コンポーネントの更新が必要");
             T("auto.componentUpdate", "설치된 연결 구성요소가 냥톡에 들어 있는 것보다 오래돼서 자동 상자가 멈췄어요. 연결 설치·업데이트로 새 구성요소를 설치하면 현재 게임 파일에서도 쓸 수 있어요.", "Automatic chests stopped because the installed connector is older than the one in NyangTalk. Install the new one with Set up or update connection to use them with these game files.", "インストール済みの接続コンポーネントがNyangTalk同梱のものより古いため、自動開封が止まりました。「接続の設定・更新」で新しいものを入れると、現在のゲームファイルでも使えます。");
             T("auto.chest", "내 상자 자동 열기", "Open my chests automatically", "自分の宝箱を自動で開ける");
