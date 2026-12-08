@@ -1,8 +1,20 @@
 {
   "contract_version": 6,
-  "note": "Game members used for interoperability by the NyangTalk game component. Rechecked against installed game metadata on 2026-12-02 (Unity 6000.2.8f1); emote payload is the game's EmoteMessage structure.",
+  "note": "Game members used for interoperability by the NyangTalk game component. Rechecked against Steam build 27141152 on 2026-12-08 (Unity 6000.2.8f1); emote payload is the game's EmoteMessage structure.",
   "verified_fingerprints": [],
   "automation_profiles": [
+    {
+      "id": "windows-supported-20261208",
+      "files": {
+        "BongoCat_Data/Managed/Assembly-CSharp.dll": "4611adfe3a9b94f244d813b37fef071e36e3c821cdcc3aebfd8fdda618577cfd",
+        "BongoCat_Data/Managed/com.rlabrecque.steamworks.net.dll": "fbcc85ef09622d4eb454b1b9c30a3426bba23b4c6f2f9b7187f4378ca4fa07fd",
+        "BongoCat_Data/Managed/Heathen.Steamworks.dll": "e879d72caf1e12cd76b4eeb84a4d99362a0eb07da3a27ccc11fea486f4dd8fa0",
+        "BongoCat_Data/Managed/UnityEngine.CoreModule.dll": "bde76a50c34762a4970dcd5d01ba110e9bcb4a5e87dd4f510a3e5a1aec889d14",
+        "BongoCat_Data/Managed/Unity.Addressables.dll": "33abea9626a6286728eac4198b58445ea60d69c57badeda9278f5d47d957ae9a",
+        "BepInEx/unstripped/mscorlib.dll": "947db308d9d996456ff90bbb2c0812189240007a06148a4b953baa9f4b228b3e",
+        "BepInEx/core/0Harmony.dll": "1a21cc03424fc82c3dd1346905d16494536b9595ae4162228d99fb7c285c1031"
+      }
+    },
     {
       "id": "windows-supported-20261204",
       "files": {

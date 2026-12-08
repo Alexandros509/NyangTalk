@@ -1,0 +1,5 @@
+{
+  "ko": "2026-12-08 봉고캣 업데이트(Steam 빌드 27141152) 뒤 중단된 상자 자동화를 지원합니다. 검증한 정확한 파일 조합만 허용하며 기존 설정·동의·횟수 제한은 유지합니다. 앱 업데이트 후 설정 → 연결 → 연결 설치·업데이트에서 구성요소 0.1.10을 적용하고 게임을 재시작하세요. 앱 업데이트만으로는 게임 구성요소가 바뀌지 않습니다.",
+  "en": "Supports chest automation after the December 8 Bongo Cat update (Steam build 27141152). Only the verified exact file set is approved; existing settings, consent and limits remain. After updating the app, install connector 0.1.10 through Settings → Connection and restart the game. Updating the app alone does not replace the game connector.",
+  "ja": "12月8日のBongo Cat更新（Steamビルド27141152）後の宝箱自動開封に対応します。検証したファイルの組み合わせだけを許可し、設定・同意・回数制限は維持します。アプリ更新後、設定 → 接続でコンポーネント0.1.10をインストールし、ゲームを再起動してください。アプリ更新だけではゲーム側は更新されません。"
+}
