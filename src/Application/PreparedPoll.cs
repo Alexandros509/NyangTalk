@@ -60,7 +60,12 @@ namespace NyangTalk.Application
             {
                 if (!context.Archived && (context.Reload || lobby != context.CurrentLobby))
                 {
-                    try { result.History = _history.LoadTail(lobby, HistoryWindow.Initial + 1); result.HistoryLobby = lobby; }
+                    try
+                    {
+                        result.History = _history.LoadTail(lobby, HistoryWindow.Initial + 1); result.HistoryLobby = lobby;
+                        var bounded = _history as IHistoryReadStatus;
+                        if (bounded != null && bounded.LastReadLimited) result.Notices.Add("history.viewLimited");
+                    }
                     catch (IOException ex) { result.HistoryError = ex.GetType().Name; }
                     catch (UnauthorizedAccessException ex) { result.HistoryError = ex.GetType().Name; }
                 }

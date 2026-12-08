@@ -96,9 +96,11 @@ namespace NyangTalk.Domain.Conversation
         private readonly Dictionary<string, int> _perPerson = new Dictionary<string, int>();
         private readonly Dictionary<string, string> _names = new Dictionary<string, string>();
         private bool _peopleOverflow;
+        private int _totalCount;
+        private DateTime _lastUtc;
         public DateTime FirstUtc { get { return Members[0].TimestampUtc; } }
-        public DateTime LastUtc { get { return Members[Members.Count - 1].TimestampUtc; } }
-        public int TotalCount { get { return Members.Count; } }
+        public DateTime LastUtc { get { return _lastUtc; } }
+        public int TotalCount { get { return _totalCount; } }
         public override string Key { get { return "meow:" + Members[0].Id; } }
 
         /// <summary>Distinct people, counted up to 128 (50-SPEC 3장).</summary>
@@ -109,11 +111,14 @@ namespace NyangTalk.Domain.Conversation
         internal void Add(ChatMessage m)
         {
             Members.Add(m);
+            int occurrences = Math.Max(1, m.Occurrences);
+            _totalCount = (int)Math.Min(int.MaxValue, (long)_totalCount + occurrences);
+            if (m.LastTimestampUtc > _lastUtc) _lastUtc = m.LastTimestampUtc;
             var id = m.SenderId ?? "";
             int c;
-            if (_perPerson.TryGetValue(id, out c)) { _perPerson[id] = c + 1; return; }
+            if (_perPerson.TryGetValue(id, out c)) { _perPerson[id] = (int)Math.Min(int.MaxValue, (long)c + occurrences); return; }
             if (_perPerson.Count >= TimelineOptions.MeowPeopleCap) { _peopleOverflow = true; return; }
-            _perPerson[id] = 1;
+            _perPerson[id] = occurrences;
             _names[id] = m.SenderName;
         }
 

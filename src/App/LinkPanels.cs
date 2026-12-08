@@ -765,7 +765,12 @@ namespace NyangTalk.App
         /// <summary>The sentence for a finished reinstall; every failure is also written to the log.</summary>
         public string ReinstallText(ReinstallReport r)
         {
-            if (IsFailure(r) || r.Why != null) _host.AddLog("reinstall: " + r.Outcome + " " + (r.Why ?? "") + (r.Install != null ? " install " + r.Install.Outcome : ""));
+            if (IsFailure(r) || r.Why != null)
+            {
+                var details = r.Install == null ? "" : " install " + r.Install.Outcome + " block=" + r.Install.Block
+                    + " reasons=" + string.Join("; ", r.Install.Reasons.Take(8).Select(reason => (reason ?? "").Replace('\r', ' ').Replace('\n', ' ')).Select(reason => reason.Length > 512 ? reason.Substring(0, 512) : reason));
+                _host.AddLog("reinstall: " + r.Outcome + " " + (r.Why ?? "") + details);
+            }
             string text;
             switch (r.Outcome)
             {
@@ -879,6 +884,19 @@ namespace NyangTalk.App
         /// <summary>95-SPEC 2.4: ⚠ and "다시 연결" when the game component got chat events the app never read.</summary>
         private void UpdateHealthNotice()
         {
+            var state = _host.Chat.Status;
+            if (state != null && state.RecordingRejected > 0)
+            {
+                if (_recordingLossRun != state.GameSession || _recordingLossLogged != state.RecordingRejected)
+                {
+                    _host.AddLog("recording: rejected=" + state.RecordingRejected + " pending=" + state.RecordingPending);
+                    _recordingLossRun = state.GameSession; _recordingLossLogged = state.RecordingRejected;
+                }
+                _form.Notices.Set(new NoticeEntry { Key = "health:recording-loss", Kind = NoticeKind.Health,
+                    Text = string.Format(L("health.recordingLost"), state.RecordingRejected),
+                    ActionText = L("health.recordingDetails"), Action = () => _form.OpenSettings("about") });
+                return;
+            }
             var w = _host.Chat.Receive;
             if (!w.Warning) { _form.Notices.Clear(NoticeKind.Health); return; }
             if (!_healthLogged) { _healthLogged = true; _host.AddLog("health: component reported " + w.Missing + " chat events the app did not read in " + (int)ReceiveWatch.Window.TotalSeconds + " s"); }
@@ -891,6 +909,8 @@ namespace NyangTalk.App
         }
 
         private bool _healthLogged;
+        private string _recordingLossRun;
+        private long _recordingLossLogged;
         private bool _reconnectReading;
         private string _healthRetriedKey;
         private DateTime _healthRetriedAt;
@@ -1482,9 +1502,12 @@ namespace NyangTalk.App
             sb.AppendLine("fingerprint: " + (Check.LastFingerprint == null ? "-" : Check.LastFingerprint.Id) + " unity: " + (Check.LastFingerprint == null ? "-" : Check.LastFingerprint.UnityPlayerVersion));
             sb.AppendLine("areas broken: " + string.Join(",", _host.Chat.Areas.Broken));
             sb.AppendLine("my id: " + (st == null ? "-" : DiagnosticsSanitizer.MaskSteamIds(st.MySteamId ?? "")));
+            if (st != null && st.RecordingReported) sb.AppendLine("recording: pending=" + st.RecordingPending + " written=" + st.RecordingWritten
+                + " rejected=" + st.RecordingRejected + " bytes=" + st.RecordingBytes + " error=" + DiagnosticsSanitizer.Line(st.RecordingError ?? "none", up));
+            else sb.AppendLine("recording: not-reported");
             sb.AppendLine("recent log:");
             foreach (var l in _host.RecentLog(20)) sb.AppendLine("  " + DiagnosticsSanitizer.Line(l, up));
-            return sb.ToString();
+            return _host.SanitizeDiagnostic(sb.ToString());
         }
 
         /// <summary>Turning an automation switch on records the consent (no dialog); if the record cannot be saved the switch stays off.</summary>

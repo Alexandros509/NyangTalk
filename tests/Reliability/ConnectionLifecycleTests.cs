@@ -40,6 +40,46 @@ namespace NyangTalk.Tests
             A.Eq(0, second.Count, "destroy detaches");
         }
 
+        [Test("R06,integrity,callback-flood")]
+        public static void ARepeatedEmoteBindingFailureNeverAccumulatesChatCallbacks()
+        {
+            var owner = new object(); var chat = new System.Collections.Generic.List<Action<string>>();
+            var emotes = new System.Collections.Generic.List<Action<string>>();
+            int received = 0; Action<string> handler = _ => received++; Action<int> wrongPayload = _ => { };
+            using (var subscriptions = new BusSubscription())
+            {
+                for (int i = 0; i < 14560; i++)
+                    A.Throws<ArgumentException>(() => subscriptions.Rebind(owner, (IList)chat, (IList)emotes, handler, wrongPayload), "emote binding failed after chat binding");
+                A.Eq(1, chat.Count, "four hours of retries still own one chat callback");
+                chat[0]("one actual event"); A.Eq(1, received, "one game event reaches the recorder once");
+            }
+            A.Eq(0, chat.Count, "disable releases the callback");
+        }
+
+        private sealed class ChangedEmoteMessage { }
+        [Test("R06,integrity,callback-flood")]
+        public static void HistoricalPartialHookFailureExplainsTheIdenticalDuplicationMultiplier()
+        {
+            // The 0.1.5 order: append chat; append the old int callback to the changed emote bus; mark hooked.
+            System.Collections.IList chat = new List<Action<ulong, string>>();
+            System.Collections.IList emotes = new List<Action<ulong, ChangedEmoteMessage>>();
+            int received = 0, failures = 0; bool hooked = false;
+            for (int i = 0; i < 14560; i++)
+            {
+                if (hooked) break;
+                try
+                {
+                    chat.Add(new Action<ulong, string>((sender, body) => received++));
+                    emotes.Add(new Action<ulong, int>((sender, emote) => { }));
+                    hooked = true;
+                }
+                catch (ArgumentException) { failures++; }
+            }
+            A.Eq(14560, failures, "the typed emote bus rejects the old callback before hooked becomes true");
+            foreach (Action<ulong, string> callback in chat) callback(1, "one native message");
+            A.Eq(14560, received, "one event repeats once for every failed setup pass without another program");
+        }
+
         [Test("R02,integrity")]
         public static void NativeBubbleAndObservedNetworkEntryAreDifferentEvidence()
         {

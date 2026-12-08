@@ -13,7 +13,7 @@ namespace NyangTalk.Shared
     public static class Exchange
     {
         public const string Schema = "1.1.0";
-        public const string ComponentVersion = "0.1.10";
+        public const string ComponentVersion = "0.1.11";
         public const int RequestVersion = 2;
         public const string StatusFile = "status.json";
         public const string ParticipantsFile = "participants.json";

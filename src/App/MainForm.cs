@@ -1097,7 +1097,7 @@ namespace NyangTalk.App
                     if (_host.Exchange.LastPermitError != null) prepared.Notices.Add("auto.permitWriteFailed");
                     cancel.ThrowIfCancellationRequested();
                     if (!prepared.Superseded) prepared.AssetsChanged = _host.Emotes.Remember(prepared.Status == null ? null : prepared.Status.Emotes);
-                    if (DateTime.UtcNow.Minute == 0) RunRetention(days);
+                    if (_retentionRequested || DateTime.UtcNow.Minute == 0) { _retentionRequested = false; RunRetention(days); }
                     return prepared;
                 }, action => { if (!IsDisposed && IsHandleCreated) BeginInvoke(action); else throw new ObjectDisposedException("chat window"); }, prepared => {
                     _uiHeartbeat.Pulse("apply"); _chat.ApplyPrepared(prepared); if (prepared.AssetsChanged) _dirty = true; PaintPoll();
@@ -1335,6 +1335,9 @@ namespace NyangTalk.App
         /// </summary>
         private void UpdatePortraits()
         {
+            // Always consumed on the UI thread, including an explicit refresh after retention.
+            int pruneDays = System.Threading.Interlocked.Exchange(ref _portraitPruneDays, 0);
+            if (pruneDays > 0 && _host.Portraits.Prune(_host.Clock.UtcNow, pruneDays - 1) > 0) SavePortraits(true);
             var now = _host.Clock.UtcNow;
             bool changed = false;
             if (_prefs.Settings.GetBool("char.show"))
@@ -1786,6 +1789,11 @@ namespace NyangTalk.App
         }
 
         /// <summary>Records older than the retention period are removed at most once a day (90-SPEC 2장).</summary>
+        private volatile bool _retentionRequested;
+        private readonly object _retentionGate = new object();
+        private DateTime _nextRetentionAttempt = DateTime.MinValue;
+        private int _portraitPruneDays;
+        public void RequestRetention() { _retentionRequested = true; }
         public void RunRetention()
         {
             RunRetention(_prefs.Settings.GetInt("chat.retentionDays"));
@@ -1793,8 +1801,13 @@ namespace NyangTalk.App
 
         private void RunRetention(int days)
         {
-            // 70-SPEC 2.2: cat pictures of people not seen again within the same period (removed by the next sweep)
-            if (_host.Portraits.Prune(_host.Clock.UtcNow, days) > 0) SavePortraits(true);
+            lock (_retentionGate)
+            {
+                if (DateTime.UtcNow < _nextRetentionAttempt) return;
+                _nextRetentionAttempt = DateTime.UtcNow.AddMinutes(1);
+            }
+            // The disk sweep runs on the poll worker; the mutable portrait book stays on the UI thread.
+            System.Threading.Interlocked.Exchange(ref _portraitPruneDays, days + 1);
             string broken;
             var d = _host.Docs.Load("retention", out broken);
             var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
@@ -1807,6 +1820,9 @@ namespace NyangTalk.App
                 // 40-SPEC 1.2: exchange files follow the same period; trimmed here only while the game is not writing
                 var st = _chat.Status;
                 bool gameActive = st != null && DateTime.UtcNow - st.WrittenUtc <= TimeSpan.FromSeconds(6);
+                // A paused/resuming game can have an old heartbeat and still own its exchange files.
+                try { gameActive = gameActive || Shell.Link == null || Shell.Link.Game == null || Shell.Link.Game.IsRunning; }
+                catch (Exception ex) { gameActive = true; _host.AddLog("retention game check: " + ex.GetType().Name); }
                 _host.Exchange.TrimIdle(DateTime.UtcNow, days, gameActive);
             }
             catch (IOException ex) { _host.AddLog("retention: " + ex.Message); return; }

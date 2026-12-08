@@ -98,7 +98,7 @@ namespace NyangTalk.App
                 if (versions.BrokenCopy != null) form.ShowNotice("versions-broken", string.Format(host.Prefs.L("update.stateBroken"), System.IO.Path.GetFileName(versions.BrokenCopy)));
                 if (versions.TakeGamePayloadNotice(AppVersion.Text)) form.ShowNotice("payload", host.Prefs.L("update.gameRestart"));
                 form.RestoreDraft();
-                form.RunRetention();
+                form.RequestRetention();
             };
             form.FormClosing += (s, e) => form.SaveDraft();
             form.StartTimer();

@@ -36,6 +36,9 @@ namespace NyangTalk.Application
         public string ChestReason;
         /// <summary>Chat events the component's hook received in this game run (95-SPEC 2.4); null when not reported.</summary>
         public long? ChatEvents;
+        public bool RecordingReported;
+        public long RecordingPending, RecordingWritten, RecordingRejected, RecordingBytes;
+        public string RecordingError;
         public long? RoomEvents;
     }
 
@@ -105,11 +108,14 @@ namespace NyangTalk.Application
         public ChatMessage Message;
     }
 
+    /// <summary>True when a display safety limit skipped older or oversized records; raw files remain intact.</summary>
+    public interface IHistoryReadStatus { bool LastReadLimited { get; } }
+
     /// <summary>Per-room conversation records on this PC (90-SPEC 2장).</summary>
     public interface IHistoryStore
     {
         void Append(string lobbyId, string lobbyName, IList<ChatMessage> messages);
-        /// <summary>Reads from the end only as much as needed: up to <paramref name="countedWanted"/> non-meow messages.</summary>
+        /// <summary>Bounded display tail: up to countedWanted non-meows; meows may be weighted display rollups, never raw persistence input.</summary>
         List<ChatMessage> LoadTail(string lobbyId, int countedWanted);
         List<RoomSummary> ListRooms();
         void DeleteRoom(string lobbyId);

@@ -21,10 +21,18 @@ namespace NyangTalk.Tests
             A.False(lines.Any(l => l.Contains(text)), "chat text is absent from diagnostic lines");
             A.False(lines.Any(l => l.StartsWith("network-own-chat")), "bubble never invents a network receipt");
             trace.Network(text);
-            A.True(lines[1].Contains(SpeechTrace.Key(text)), "same text correlates across observation points");
+            A.True(lines[1].Contains(trace.Key(text)), "same text correlates across observation points");
             A.True(lines[1].StartsWith("network-own-chat"), "actual receipt has its own marker");
             trace.Bubble(null, false); trace.Bubble(text, true);
             A.Eq(3, lines.Count, "showing the same text again is observable");
+        }
+
+        [Test("40-4,privacy")]
+        public static void DiagnosticKeysCannotBeReusedAcrossGameRuns()
+        {
+            var first = new SpeechTrace(line => { }); var second = new SpeechTrace(line => { });
+            A.Eq(first.Key("ㅋㅋ"), first.Key("ㅋㅋ"), "correlation stays stable inside the same trace");
+            A.False(first.Key("ㅋㅋ") == second.Key("ㅋㅋ"), "different game runs do not publish a stable dictionary hash");
         }
 
         [Test("40-4,50-7,chat-delivery")]

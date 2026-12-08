@@ -30,6 +30,14 @@ namespace NyangTalk.Application
 
         private readonly List<ChatMessage> _messages = new List<ChatMessage>();
         private readonly HashSet<string> _ids = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Queue<string> _recentIds = new Queue<string>();
+        private void ClearIds() { _ids.Clear(); _recentIds.Clear(); }
+        private void RememberId(string id)
+        {
+            if (id == null || !_ids.Add(id)) return;
+            _recentIds.Enqueue(id);
+            while (_recentIds.Count > 8192) _ids.Remove(_recentIds.Dequeue());
+        }
         private int _countedAvailable;
         private bool _firstPollForLobby = true;
 
@@ -218,12 +226,12 @@ namespace NyangTalk.Application
                         else if (_prepared.HistoryError != null) throw new IOException(_prepared.HistoryError);
                         else if (lobbyId == null || _prepared.HistoryLobby == lobbyId)
                         {
-                            _messages.Clear(); _ids.Clear(); Window.Collapse();
+                            _messages.Clear(); ClearIds(); Window.Collapse();
                             if (_prepared.History != null) _messages.AddRange(_prepared.History);
-                            foreach (var m in _messages) _ids.Add(m.Id);
+                            foreach (var m in _messages) RememberId(m.Id);
                             _countedAvailable = _messages.Count(HistoryWindow.Counts);
                         }
-                        else { _messages.Clear(); _ids.Clear(); _countedAvailable = 0; deferView = true; }
+                        else { _messages.Clear(); ClearIds(); _countedAvailable = 0; deferView = true; }
                     }
                     catch (IOException) { _bus.Publish(new NoticeRaised { Key = "history-read", Text = "history.readFailed" }); TickTimers(now); return; }
                     catch (UnauthorizedAccessException) { _bus.Publish(new NoticeRaised { Key = "history-read", Text = "history.readFailed" }); TickTimers(now); return; }
@@ -272,7 +280,7 @@ namespace NyangTalk.Application
                 {
                     foreach (var m in fresh)
                     {
-                        _ids.Add(m.Id);
+                        RememberId(m.Id);
                         ReceivedCount++;
                         if (m.GameSession == Status.GameSession) _lastRoomSequence = Math.Max(_lastRoomSequence, m.EventSequence);
                         if (ArchivedLobbyId == null && !deferView)
@@ -335,9 +343,21 @@ namespace NyangTalk.Application
             if (lobbyId == null) return new List<ChatMessage>();
             // Only archived views merge grouped rooms; the live current lobby stays on its own file.
             var ids = IsArchivedView && lobbyId == ArchivedLobbyId ? RoomGroups.MembersOf(lobbyId) : new List<string> { lobbyId };
-            if (ids.Count <= 1) return _history.LoadTail(lobbyId, countedWanted);
+            if (ids.Count <= 1)
+            {
+                var tail = _history.LoadTail(lobbyId, countedWanted);
+                var bounded = _history as IHistoryReadStatus;
+                if (bounded != null && bounded.LastReadLimited) _bus.Publish(new NoticeRaised { Key = "history-view", Text = "history.viewLimited" });
+                return tail;
+            }
             var combined = new List<ChatMessage>();
-            foreach (var id in ids) combined.AddRange(_history.LoadTail(id, countedWanted));
+            bool limited = false;
+            foreach (var id in ids)
+            {
+                combined.AddRange(_history.LoadTail(id, countedWanted));
+                var bounded = _history as IHistoryReadStatus;
+                limited |= bounded != null && bounded.LastReadLimited;
+            }
             combined = combined.OrderBy(m => m.TimestampUtc).ToList();
             int counted = 0, cut = 0;
             for (int i = combined.Count - 1; i >= 0; i--)
@@ -346,18 +366,21 @@ namespace NyangTalk.Application
                 if (++counted > countedWanted) { cut = i + 1; break; }
             }
             if (cut > 0) combined.RemoveRange(0, cut);
-            return combined;
+            var compact = new MeowAccumulator(true);
+            for (int i = combined.Count - 1; i >= 0; i--) if (!compact.Add(combined[i])) break;
+            if (limited || compact.Limited) _bus.Publish(new NoticeRaised { Key = "history-view", Text = "history.viewLimited" });
+            return compact.Ordered();
         }
 
         private void LoadRoom(string lobbyId)
         {
-            _messages.Clear(); _ids.Clear(); _countedAvailable = 0;
+            _messages.Clear(); ClearIds(); _countedAvailable = 0;
             Window.Collapse();
             if (lobbyId == null) return;
             // One more than the window so we know whether "더 보기" applies.
             var tail = LoadTailForView(lobbyId, Window.Limit + 1);
             _messages.AddRange(tail);
-            foreach (var m in tail) _ids.Add(m.Id);
+            foreach (var m in tail) RememberId(m.Id);
             _countedAvailable = tail.Count(HistoryWindow.Counts);
         }
 
@@ -372,7 +395,10 @@ namespace NyangTalk.Application
                 if (++counted > keep) { cut = i + 1; break; }
             }
             if (cut > 0) { _messages.RemoveRange(0, cut); _countedAvailable = keep; }
-            if (_ids.Count > _messages.Count + 1024) { _ids.Clear(); foreach (var m in _messages) _ids.Add(m.Id); }
+            var compact = new MeowAccumulator(true);
+            for (int i = _messages.Count - 1; i >= 0; i--) if (!compact.Add(_messages[i])) break;
+            _messages.Clear(); _messages.AddRange(compact.Ordered());
+            if (compact.Limited) _bus.Publish(new NoticeRaised { Key = "history-view", Text = "history.viewLimited" });
         }
 
         public bool CanShowMore { get { return Window.CanExpand(_countedAvailable); } }
@@ -384,7 +410,7 @@ namespace NyangTalk.Application
             if (id == null) return;
             var tail = LoadTailForView(id, Window.Limit + 1);
             _messages.Clear(); _messages.AddRange(tail);
-            foreach (var m in tail) _ids.Add(m.Id);
+            foreach (var m in tail) RememberId(m.Id);
             _countedAvailable = tail.Count(HistoryWindow.Counts);
         }
 

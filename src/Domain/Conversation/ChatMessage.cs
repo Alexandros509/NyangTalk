@@ -26,6 +26,10 @@ namespace NyangTalk.Domain.Conversation
         /// <summary>Game run the component was in when it received the line (pairing requires the same run).</summary>
         public string GameSession;
         public long EventSequence;
+        /// <summary>Transient display rollup only. Raw history and exchange records always have one occurrence.</summary>
+        public int Occurrences = 1;
+        public DateTime? LastOccurrenceUtc;
+        public DateTime LastTimestampUtc { get { return LastOccurrenceUtc ?? TimestampUtc; } }
 
         public bool IsEmote { get { return Kind == MessageKind.Emote; } }
     }

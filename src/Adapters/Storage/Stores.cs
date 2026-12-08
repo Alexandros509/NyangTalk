@@ -54,7 +54,7 @@ namespace NyangTalk.Adapters.Storage
     }
 
     /// <summary>Conversation records: one NDJSON file per room plus a small index (90-SPEC 2·3장).</summary>
-    public sealed class FileHistoryStore : IHistoryStore, IReceiptHistory
+    public sealed class FileHistoryStore : IHistoryStore, IReceiptHistory, IHistoryReadStatus
     {
         private readonly string _dir;
         private readonly object _lock = new object();
@@ -84,6 +84,7 @@ namespace NyangTalk.Adapters.Storage
 
         public static string ToLine(ChatMessage m)
         {
+            if (m.Occurrences != 1) throw new InvalidDataException("Display rollups must not replace raw history records");
             var d = new Dictionary<string, object>(StringComparer.Ordinal);
             d["v"] = (long)FormatVersion; d["t"] = "msg"; d["id"] = m.Id; d["sender_id"] = m.SenderId; d["sender_name"] = m.SenderName;
             d["body"] = m.Body; d["kind"] = m.Kind == MessageKind.Emote ? "emote" : (m.Kind == MessageKind.Other ? "other" : "text");
@@ -214,14 +215,15 @@ namespace NyangTalk.Adapters.Storage
 
         /// <summary>Number of bytes read by the last LoadTail (used by checks that the whole file is not read).</summary>
         public long LastTailBytesRead;
+        public bool LastReadLimited { get; private set; }
 
         public List<ChatMessage> LoadTail(string lobbyId, int countedWanted)
         {
             lock (_lock) RecoverAppend(lobbyId);
-            var result = new List<ChatMessage>();
+            var result = new MeowAccumulator(true);
             var path = FileOf(lobbyId);
-            LastTailBytesRead = 0;
-            if (!File.Exists(path)) return result;
+            LastTailBytesRead = 0; LastReadLimited = false;
+            if (!File.Exists(path)) return result.Messages;
             lock (_lock)
             {
                 using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
@@ -229,9 +231,9 @@ namespace NyangTalk.Adapters.Storage
                     long pos = fs.Length;
                     var pending = new List<byte>();
                     int counted = 0;
+                    bool discarding = false;
                     const int block = 64 * 1024;
-                    var lines = new List<string>();
-                    while (pos > 0 && counted < countedWanted)
+                    while (pos > 0 && counted < countedWanted && !result.Limited)
                     {
                         int len = (int)Math.Min(block, pos);
                         pos -= len;
@@ -250,33 +252,38 @@ namespace NyangTalk.Adapters.Storage
                             if (merged[i] != (byte)'\n') continue;
                             if (end - i - 1 > 0)
                             {
-                                var line = Encoding.UTF8.GetString(merged, i + 1, end - i - 1);
-                                if (AddParsed(line, lobbyId, result)) { if (HistoryWindow.Counts(result[result.Count - 1])) counted++; }
-                                if (counted >= countedWanted) break;
+                                if (!discarding && end - i - 1 <= ExchangeRetention.MaxLineBytes)
+                                {
+                                    var line = Encoding.UTF8.GetString(merged, i + 1, end - i - 1);
+                                    if (AddParsed(line, lobbyId, result) && HistoryWindow.Counts(result.Messages[result.Messages.Count - 1])) counted++;
+                                }
+                                else LastReadLimited = true;
+                                if (counted >= countedWanted || result.Limited) break;
                             }
+                            discarding = false;
                             end = i;
                         }
-                        pending = new List<byte>(end);
-                        for (int i = 0; i < end; i++) pending.Add(merged[i]);
+                        if (discarding || end > ExchangeRetention.MaxLineBytes)
+                        { pending.Clear(); discarding = true; LastReadLimited = true; }
+                        else { pending = new List<byte>(end); for (int i = 0; i < end; i++) pending.Add(merged[i]); }
                     }
-                    if (counted < countedWanted && pos == 0 && pending.Count > 0)
+                    if (!discarding && !result.Limited && counted < countedWanted && pos == 0 && pending.Count > 0)
                     {
                         var line = Encoding.UTF8.GetString(pending.ToArray());
                         AddParsed(line, lobbyId, result);
                     }
+                    if (result.Limited) LastReadLimited = true;
                 }
             }
-            result.Reverse();
-            return result;
+            return result.Ordered();
         }
 
-        private static bool AddParsed(string line, string lobbyId, List<ChatMessage> msgs)
+        private static bool AddParsed(string line, string lobbyId, MeowAccumulator msgs)
         {
             // lines of other kinds (e.g. join/leave lines written by earlier builds) are skipped
             var m = FromLine(line.TrimEnd((char)13), lobbyId) as ChatMessage;
             if (m == null) return false;
-            msgs.Add(m);
-            return true;
+            return msgs.Add(m);
         }
 
         public List<RoomSummary> ListRooms()
@@ -323,20 +330,18 @@ namespace NyangTalk.Adapters.Storage
                 foreach (var file in Directory.GetFiles(_dir, "*.ndjson"))
                 {
                     var lobbyId = Path.GetFileNameWithoutExtension(file);
-                    var lines = File.ReadAllLines(file, Encoding.UTF8);
-                    var keep = new List<string>();
                     int count = 0;
-                    foreach (var l in lines)
+                    int changed = ExchangeRetention.RewriteFile(file, l =>
                     {
                         object o = FromLine(l, lobbyId);
                         DateTime t = o is ChatMessage ? ((ChatMessage)o).TimestampUtc : nowUtc;
-                        if (Domain.Preferences.RetentionPolicy.IsExpired(t, nowUtc, retentionDays)) { removed++; continue; }
-                        keep.Add(l);
+                        if (Domain.Preferences.RetentionPolicy.IsExpired(t, nowUtc, retentionDays)) return true;
                         if (o is ChatMessage) count++;
-                    }
-                    if (keep.Count == lines.Length) continue;
-                    if (keep.Count == 0) { File.Delete(file); idx.Remove(lobbyId); continue; }
-                    AtomicFile.WriteAllText(file, string.Join("\n", keep) + "\n");
+                        return false;
+                    });
+                    if (changed == 0) continue;
+                    removed += changed;
+                    if (new FileInfo(file).Length == 0) { File.Delete(file); idx.Remove(lobbyId); continue; }
                     var e = Json.Obj(idx.ContainsKey(lobbyId) ? idx[lobbyId] : null);
                     if (e != null) e["count"] = (long)count;
                 }

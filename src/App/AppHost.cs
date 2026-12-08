@@ -77,12 +77,17 @@ namespace NyangTalk.App
         /// knows, full Steam IDs. Callable from worker threads; if the word list is being changed meanwhile, the last
         /// complete list is used.
         /// </summary>
-        public void AddLog(string line)
+        public string SanitizeDiagnostic(string line)
         {
             string[] words;
             try { words = (PrivateWords == null ? Enumerable.Empty<string>() : PrivateWords()).ToArray(); _lastWords = words; }
             catch (Exception) { words = _lastWords; }   // list changed on the UI thread while reading
-            var clean = NyangTalk.Domain.Preferences.DiagnosticsSanitizer.LogLine(line, UserProfile, words);
+            return NyangTalk.Domain.Preferences.DiagnosticsSanitizer.LogLine(line, UserProfile, words);
+        }
+
+        public void AddLog(string line)
+        {
+            var clean = SanitizeDiagnostic(line);
             var now = DateTime.Now;
             lock (Log)
             {
@@ -117,6 +122,6 @@ namespace NyangTalk.App
     public static class AppVersion
     {
         /// <summary>Full SemVer shown on screen; file version is MAJOR.MINOR.PATCH.0 (01-OVERVIEW 2.2).</summary>
-        public const string Text = "0.1.17";
+        public const string Text = "0.1.18";
     }
 }

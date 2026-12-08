@@ -9,11 +9,16 @@ namespace NyangTalk.Shared
     {
         private string _visibleKey;
         private readonly Action<string> _write;
-        public SpeechTrace(Action<string> write) { _write = write; }
-
-        public static string Key(string text)
+        private readonly byte[] _sessionKey = new byte[32];
+        public SpeechTrace(Action<string> write)
         {
-            using (var hash = SHA256.Create())
+            _write = write;
+            using (var random = RandomNumberGenerator.Create()) random.GetBytes(_sessionKey);
+        }
+
+        public string Key(string text)
+        {
+            using (var hash = new HMACSHA256(_sessionKey))
                 return BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(text ?? ""))).Replace("-", "").Substring(0, 16).ToLowerInvariant();
         }
 

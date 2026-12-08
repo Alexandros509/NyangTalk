@@ -1,0 +1,5 @@
+{
+  "ko": "대량 대화 기록 정리와 야옹 표시의 메모리 사용을 줄이고, 게임 쪽 채팅 파일 쓰기를 크기 제한 백그라운드 큐로 옮겼습니다. 설정 → 연결 → 연결 설치·업데이트에서 구성요소 0.1.11도 적용하고 게임을 재시작하세요. 기록 실패 수와 설치 차단 원인을 진단에 표시합니다. 대화·설정은 유지하며 기존에 부풀려진 기록과 야옹 횟수는 자동 삭제하거나 보정하지 않습니다.",
+  "en": "Reduces memory use when maintaining large chat records and displaying meows. Chat file writes now use a bounded background queue in connector 0.1.11. Apply it through Settings → Connection and restart the game. Diagnostics report recording losses and installation block reasons. Chats and settings are preserved; historical duplicates and inflated meow counts are not automatically removed or corrected.",
+  "ja": "大量の会話記録整理とニャー表示のメモリ使用量を削減し、ゲーム側の記録書き込みを容量制限付きバックグラウンドキューへ移しました。設定 → 接続でコンポーネント0.1.11も導入し、ゲームを再起動してください。記録できなかった件数とインストール停止理由を診断に表示します。会話・設定を保持し、過去の重複記録や増えすぎた回数は自動削除・補正しません。"
+}

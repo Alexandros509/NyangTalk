@@ -4,6 +4,9 @@ namespace NyangTalk.Domain.Preferences
     {
         private static void AddFlowStrings()
         {
+            T("history.viewLimited", "기록이 매우 많거나 지나치게 긴 줄이 있어 일부 최근 기록만 표시해요. 원본 기록 파일은 보존됩니다.", "This record is very large or has an oversized line, so only part of the recent history is shown. Original record files are preserved.", "記録が非常に多いか長すぎる行があるため、最近の記録の一部のみ表示します。元の記録ファイルは保持されます。");
+            T("health.recordingLost", "게임 쪽에서 대화 {0}건을 기록하지 못했어요. 진단 내용에서 원인을 확인해 주세요.", "The game connector could not record {0} chat events. Check the diagnostics for the cause.", "ゲーム側で会話{0}件を記録できませんでした。診断情報で原因をご確認ください。");
+            T("health.recordingDetails", "진단 내용 보기", "View diagnostics", "診断情報を開く");
             T("flow.currentConnection", "설치된 냥톡 연결 구성요소: {0}\n이미 최신 파일이에요.\n보관·재설치·게임 재시작 없이 계속 사용하세요.", "Installed NyangTalk connector: {0}\nThe files are already current.\nContinue without archiving, reinstalling or restarting the game.", "インストール済みの接続コンポーネント：{0}\nファイルは最新です。\n保管・再インストール・ゲームの再起動なしで使えます。");
             T("flow.freshConnection", "냥톡의 게임 연결 구성요소를 설치합니다.", "Install the NyangTalk game connector.", "NyangTalkのゲーム接続コンポーネントをインストールします。");
             T("flow.updateOwned", "설치된 냥톡 연결 파일을 갱신합니다.", "Update the installed NyangTalk connection files.", "インストール済みのNyangTalk接続ファイルを更新します。");

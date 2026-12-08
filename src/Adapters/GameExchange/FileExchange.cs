@@ -178,6 +178,12 @@ namespace NyangTalk.Adapters.GameExchange
             s.LobbyOperationId = Json.Str(d, "lobby_action_id"); s.LobbyOperationPhase = Json.Str(d, "lobby_action_phase");
             if (s.SendRequestVersion < Exchange.RequestVersion) { s.CanSend = false; s.NeedsSendUpdate = true; }
             if (d.ContainsKey("chat_events") && d["chat_events"] != null) s.ChatEvents = Json.Long(d, "chat_events", 0);
+            s.RecordingReported = d.ContainsKey("recording_pending") && d.ContainsKey("recording_written") && d.ContainsKey("recording_rejected");
+            s.RecordingPending = Json.Long(d, "recording_pending", 0);
+            s.RecordingBytes = Json.Long(d, "recording_bytes", 0);
+            s.RecordingWritten = Json.Long(d, "recording_written", 0);
+            s.RecordingRejected = Json.Long(d, "recording_rejected", 0);
+            s.RecordingError = Json.Str(d, "recording_error");
             if (d.ContainsKey("room_event_sequence")) s.RoomEvents = Json.Long(d, "room_event_sequence", 0);
             var emotes = Json.Obj(d.ContainsKey("emotes") ? d["emotes"] : null);
             if (emotes != null)

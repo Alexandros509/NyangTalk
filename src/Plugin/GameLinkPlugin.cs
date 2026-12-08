@@ -26,6 +26,9 @@ namespace NyangTalk.GameLink
         private string _lobbyId;
         private int _seq;
         private long _chatEvents;
+        private BufferedExchangeWriter _messageWriter;
+        private long _lastWriterRejected;
+        private string _lastWriterError, _lastMaintenanceError;
         private readonly Dictionary<string, long> _roomSequences = new Dictionary<string, long>();
         private readonly Dictionary<ulong, string> _names = new Dictionary<ulong, string>();
         private readonly HashSet<string> _currentMembers = new HashSet<string>();
@@ -37,6 +40,7 @@ namespace NyangTalk.GameLink
         public const string DiagFile = "component-diag.log";
         private const long DiagMaxBytes = 256 * 1024;
         private long _diagBytes;
+        private readonly object _diagGate = new object();
         private bool _updateSeen;
         private float _nextAlive;
         private SpeechTrace _speechTrace;
@@ -46,6 +50,7 @@ namespace NyangTalk.GameLink
 
         private void Diag(string line)
         {
+            lock (_diagGate)
             try
             {
                 if (_dir == null || _diagBytes > DiagMaxBytes) return;
@@ -58,7 +63,14 @@ namespace NyangTalk.GameLink
 
         private void OnEnable() { if (_automationContract != null) StartAutomationValidation(_automationContract); Diag("OnEnable"); }
         private void OnDisable() { Safe("unhook", ReleaseRuntime); Diag("OnDisable"); }
-        private void OnDestroy() { Safe("unhook", ReleaseRuntime); Diag("OnDestroy"); }
+        private void OnDestroy() { Safe("unhook", ReleaseRuntime); if (_messageWriter != null) _messageWriter.Complete(0); Diag("OnDestroy"); }
+        private void OnApplicationQuit()
+        {
+            if (_messageWriter == null) return;
+            bool finished = _messageWriter.Complete(250); var writer = _messageWriter.Snapshot();
+            if (!finished || writer.Pending > 0 || writer.Rejected > 0 || writer.Error != null)
+                Diag("recording shutdown pending=" + writer.Pending + " rejected=" + writer.Rejected + " error=" + (writer.Error ?? "none"));
+        }
 
         private void Awake()
         {
@@ -66,8 +78,15 @@ namespace NyangTalk.GameLink
             {
                 _dir = Exchange.DefaultFolder();
                 Directory.CreateDirectory(_dir);
-                try { File.WriteAllText(Path.Combine(_dir, DiagFile), ""); } catch (Exception) { }
-                Diag("Awake " + Version + " go=" + gameObject.name + " hideFlags=" + gameObject.hideFlags);
+                try { DiagnosticArchive.Reset(Path.Combine(_dir, DiagFile), (int)DiagMaxBytes); }
+                catch (Exception ex)
+                {
+                    Logger.LogWarning("diagnostic archive unavailable: " + ex.GetType().Name);
+                    try { _diagBytes = new FileInfo(Path.Combine(_dir, DiagFile)).Length; }
+                    catch (IOException) { _diagBytes = DiagMaxBytes + 1; }
+                    catch (UnauthorizedAccessException) { _diagBytes = DiagMaxBytes + 1; }
+                }
+                Diag("Awake " + Version);
                 var here = Path.GetDirectoryName(Info.Location);
                 var contract = ContractFile.Parse(Encoding.UTF8.GetString(File.ReadAllBytes(Path.Combine(here, "contract.json"))));
                 _c = new ContractRuntime(contract);
@@ -78,10 +97,11 @@ namespace NyangTalk.GameLink
                 Directory.CreateDirectory(Path.Combine(_dir, Exchange.ResultsDir));
                 Directory.CreateDirectory(Path.Combine(_dir, LobbyWire.Requests));
                 Directory.CreateDirectory(Path.Combine(_dir, LobbyWire.Results));
+                _messageWriter = new BufferedExchangeWriter(_dir);
                 Logger.LogInfo("NyangTalk GameLink " + Version + " ready; exchange: " + _dir);
                 Diag("Awake done; areas=" + _c.Areas.Count + " error=" + (_errors.Error ?? "none"));
             }
-            catch (Exception ex) { _errors.Set("init", ex.GetType().Name); Logger.LogError(ex); Diag("Awake failed: " + ex); }
+            catch (Exception ex) { _errors.Set("init", ex.GetType().Name); Logger.LogError(ex); Diag("Awake failed: " + DiagnosticError(ex)); }
         }
 
         private void Update()
@@ -90,7 +110,7 @@ namespace NyangTalk.GameLink
             ObserveOwnBubble();
             if (Time.unscaledTime < _next) return;
             _next = Time.unscaledTime + 1f;
-            if (Time.unscaledTime >= _nextAlive) { _nextAlive = Time.unscaledTime + 30f; Diag("alive hooked=" + _hooked + " lobby=" + (_lobbyId ?? "none") + " error=" + (_errors.Error ?? "none")); }
+            if (Time.unscaledTime >= _nextAlive) { _nextAlive = Time.unscaledTime + 30f; Diag("alive hooked=" + _hooked + " lobby=" + (_lobbyId == null ? "none" : "present") + " error=" + (_errors.Error ?? "none")); }
             if (_c == null)
             {
                 // start failed: still report it so the app does not wait forever
@@ -100,6 +120,7 @@ namespace NyangTalk.GameLink
             Safe("resolve", () => { if (_c.Areas.Count == 0 || !_hooked) _c.ResolveAll(); });
             Safe("hook", Hook);
             Safe("send-observer", EnsureNetworkObserver);
+            Safe("recording", ReportWriter);
             Safe("trim", TrimDaily);
             Safe("lobby", WriteLobby);
             Safe("lobby-control", ProcessLobbyCommands);
@@ -107,7 +128,7 @@ namespace NyangTalk.GameLink
             Safe("chest", ChestTick);
             // The status file is the app's only sign of life: when the full status cannot be built, a minimal one still goes
             // out (time, session, the fault), so the app shows the component error instead of "disconnected".
-            if (!_errors.Run("status", WriteStatus, ex => { Logger.LogWarning("status failed: " + ex.Message); Diag("status failed: " + ex); }))
+            if (!_errors.Run("status", WriteStatus, ex => { Logger.LogWarning("status failed: " + ex.Message); Diag("status failed: " + DiagnosticError(ex)); }))
                 Safe("status-min", WriteMinimalStatus);
         }
 
@@ -126,6 +147,7 @@ namespace NyangTalk.GameLink
             d["can_send"] = false;
             d["hooked"] = _hooked;
             d["chat_events"] = _chatEvents;
+            AddWriterStatus(d);
             d["room_event_sequence"] = RoomSequence();
             d["subscription_generation"] = _subscriptions.Generation;
             d["error"] = _errors.Error;
@@ -142,15 +164,41 @@ namespace NyangTalk.GameLink
         private void TrimDaily()
         {
             if (DateTime.UtcNow < _nextTrim) return;
-            _nextTrim = DateTime.UtcNow.AddDays(1);
-            int days = ExchangeRetention.ReadDays(_dir, 30);
-            foreach (var f in Directory.GetFiles(_dir, "lobby-*.ndjson")) ExchangeRetention.TrimFile(f, DateTime.UtcNow, days);
+            var directory = _dir; var now = DateTime.UtcNow;
+            if (_messageWriter == null) return;
+            if (_messageWriter.ScheduleMaintenance(interrupted =>
+            {
+                int days = ExchangeRetention.ReadDays(directory, 30);
+                if (days <= 0) return true;
+                foreach (var file in Directory.EnumerateFiles(directory, "lobby-*.ndjson"))
+                {
+                    if (interrupted()) return false;
+                    ExchangeRetention.TrimFile(file, now, days, interrupted);
+                    if (interrupted()) return false;
+                }
+                return true;
+            })) _nextTrim = now.AddDays(1);
+        }
+
+        private void ReportWriter()
+        {
+            if (_messageWriter == null) return;
+            var writer = _messageWriter.Snapshot();
+            if (writer.Rejected != _lastWriterRejected)
+            { Diag("recording overflow rejected=" + writer.Rejected + " pending=" + writer.Pending); _lastWriterRejected = writer.Rejected; }
+            if (writer.Error != _lastWriterError)
+            { Diag("recording error=" + (writer.Error ?? "none")); _lastWriterError = writer.Error; }
+            if (writer.MaintenanceError != _lastMaintenanceError)
+            { Diag("retention error=" + (writer.MaintenanceError ?? "none")); _lastMaintenanceError = writer.MaintenanceError; }
+            if (writer.Error == null) _errors.Clear("chat-file");
+            else _errors.Set("chat-file", writer.Error);
         }
 
         private void Safe(string what, Action a)
         {
-            _errors.Run(what, a, ex => { Logger.LogWarning(what + " failed: " + ex.Message); Diag(what + " failed: " + ex); });
+            _errors.Run(what, a, ex => { Logger.LogWarning(what + " failed: " + ex.Message); Diag(what + " failed: " + DiagnosticError(ex)); });
         }
+        private static string DiagnosticError(Exception ex) { return ex.GetType().Name + " code=" + (ex.HResult & 0xffff); }
 
         // ---------------------------------------------------------------- receive
 
@@ -266,9 +314,9 @@ namespace NyangTalk.GameLink
             d["game_session"] = _gameSession;
             d["record_sha256"] = Exchange.MessageChecksum(d);
             var line = Json.Write(d) + "\n";
-            var path = Path.Combine(_dir, Exchange.LobbyFile(_lobbyId));
             var bytes = new UTF8Encoding(false).GetBytes(line);
-            using (var fs = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite)) { fs.Write(bytes, 0, bytes.Length); fs.Flush(); }
+            if (_messageWriter == null) throw new IOException("Message writer unavailable");
+            _messageWriter.Enqueue(Exchange.LobbyFile(_lobbyId), bytes);
         }
 
         // ---------------------------------------------------------------- lobby, participants, looks
@@ -401,6 +449,7 @@ namespace NyangTalk.GameLink
             d["my_steam_id"] = me == 0 ? null : me.ToString();
             d["hooked"] = _hooked;
             d["chat_events"] = _chatEvents;
+            AddWriterStatus(d);
             d["room_event_sequence"] = RoomSequence();
             d["subscription_generation"] = _subscriptions.Generation;
             d["error"] = _errors.Error;
@@ -414,6 +463,17 @@ namespace NyangTalk.GameLink
             d["chest"] = new Dictionary<string, object> { { "state", _chest.State }, { "reason", _chest.Reason } };
             WriteAtomic(Exchange.StatusFile, Json.Write(d));
             _lastFullStatus = d;
+        }
+
+        private void AddWriterStatus(Dictionary<string, object> status)
+        {
+            if (_messageWriter == null) return;
+            var writer = _messageWriter.Snapshot();
+            status["recording_pending"] = (long)writer.Pending;
+            status["recording_bytes"] = (long)writer.BufferedBytes;
+            status["recording_written"] = writer.Written;
+            status["recording_rejected"] = writer.Rejected;
+            status["recording_error"] = writer.Error;
         }
 
         // ---------------------------------------------------------------- send
@@ -482,7 +542,7 @@ namespace NyangTalk.GameLink
                             else { _c.Call("speech.send", speech, text); entered = null; }
                             if (entered == false) { result = blocked == true ? "filtered" : "rejected"; reason = blocked == true ? filterReason : "native-not-sent"; }
                             else if (entered == null) { result = "unconfirmed"; reason = "observer-unavailable"; }
-                            try { Diag("app-send key=" + SpeechTrace.Key(text) + " result=" + result + " reason=" + (reason ?? "none")); }
+                            try { Diag("app-send key=" + SpeechDiagnostics().Key(text) + " result=" + result + " reason=" + (reason ?? "none")); }
                             catch (Exception ex) { Diag("speech trace unavailable: " + ex.GetType().Name); }
                         }
                     }
