@@ -126,6 +126,56 @@ namespace NyangTalk.Tests
             A.True(svc2.LastReport.Mix[0].Fixable, "fixable flag kept");
         }
 
+        [Test("10-11.8,game-update,contract-cache")]
+        public static void ContractCacheRechecksWhenTheContractChangesOnTheSameGame()
+        {
+            var g = FakeGame("contract-cache-change", V1);
+            var docs = new JsonDocumentStore(Ctx.NewDir("contract-cache-docs"));
+            var rejected = Contract(SendEntry.Replace("SendSpeech", "MissingSend"));
+            var areas = new AreaAvailability();
+            var before = new GameLinkService(docs, rejected, null);
+            A.True(before.Refresh(g, null, areas), "initial contract checked");
+            A.Eq((bool?)false, areas.StaticOf(FeatureArea.ChatSend), "old contract blocks sending");
+            var after = new GameLinkService(docs, Contract(SendEntry), null);
+            A.True(after.Refresh(g, null, areas), "same game with a new contract must be checked again");
+            A.Eq((bool?)true, areas.StaticOf(FeatureArea.ChatSend), "new verdict replaces old rejection");
+            A.False(new GameLinkService(docs, Contract(SendEntry), null).Refresh(g, null, areas), "unchanged contract reuses the refreshed cache");
+        }
+
+        [Test("10-11.8,game-update,contract-cache")]
+        public static void ContractCacheWithoutAnIdentityIsRebuiltOnce()
+        {
+            var g = FakeGame("contract-cache-legacy", V1);
+            var docs = new JsonDocumentStore(Ctx.NewDir("contract-cache-legacy-docs"));
+            new GameLinkService(docs, Contract(SendEntry), null).Refresh(g, null, null);
+            string broken;
+            var legacy = docs.Load(GameLinkService.StateDoc, out broken);
+            legacy.Remove("contract_sha256");
+            Json.Obj(legacy["areas"])["ChatSend"] = false;
+            A.True(docs.Save(GameLinkService.StateDoc, legacy), "legacy snapshot saved");
+            var areas = new AreaAvailability();
+            A.True(new GameLinkService(docs, Contract(SendEntry), null).Refresh(g, null, areas), "legacy cache is not trusted for a new contract");
+            A.Eq((bool?)true, areas.StaticOf(FeatureArea.ChatSend), "legacy rejection is replaced");
+            A.False(new GameLinkService(docs, Contract(SendEntry), null).Refresh(g, null, areas), "migration runs only once");
+        }
+
+        [Test("10-11.8,game-update,contract-cache,R08")]
+        public static void ContractCacheNewAutomationProfileReplacesAnUnsupportedRealGameVerdict()
+        {
+            if (!HaveGame) { Ctx.Measurements.Add("게임 없음 — 실제 게임의 계약 캐시 전환 검사 생략"); return; }
+            var current = File.ReadAllText(Path.Combine(Ctx.Root, "src", "Shared", "contract.json"));
+            var earlier = Json.Obj(Json.Parse(current));
+            earlier["automation_profiles"] = new List<object>();
+            var docs = new JsonDocumentStore(Ctx.NewDir("contract-cache-profile-docs"));
+            var full = Ctx.NewDir("contract-cache-full");
+            var areas = new AreaAvailability();
+            new GameLinkService(docs, Json.Write(earlier), null).Refresh(RealGame, full, areas);
+            A.Eq((bool?)false, areas.StaticOf(FeatureArea.Chest), "unapproved game is cached as unsupported");
+            A.True(new GameLinkService(docs, current, null).Refresh(RealGame, full, areas), "new allow list forces a full check without changing the game");
+            A.Eq((bool?)true, areas.StaticOf(FeatureArea.Chest), "verified profile restores static chest availability");
+            A.False(new GameLinkService(docs, current, null).Refresh(RealGame, full, areas), "subsequent starts reuse the valid new verdict");
+        }
+
         private static void Compile(string output, string source, string reference)
         {
             using (var p = new CSharpCodeProvider())

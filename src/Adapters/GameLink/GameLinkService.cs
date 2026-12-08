@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Win32;
 using NyangTalk.Adapters.Metadata;
 using NyangTalk.Adapters.Storage;
@@ -20,6 +22,7 @@ namespace NyangTalk.Adapters.GameLink
         public const string StateDoc = "game-check";
         private readonly IDocumentStore _docs;
         private readonly string _contractJson;
+        private readonly string _contractSha256;
         private readonly string _userProfile;
         public CheckReport LastReport { get; private set; }
         public GameFingerprint LastFingerprint { get; private set; }
@@ -29,14 +32,18 @@ namespace NyangTalk.Adapters.GameLink
         public GameLinkService(IDocumentStore docs, string contractJson, string userProfile)
         {
             _docs = docs; _contractJson = contractJson; _userProfile = userProfile;
+            using (var hash = SHA256.Create())
+                _contractSha256 = BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(contractJson ?? ""))).Replace("-", "").ToLowerInvariant();
         }
 
-        private GameFingerprint LoadStoredFingerprint(out CheckReport cachedSummary)
+        private GameFingerprint LoadStoredFingerprint(out CheckReport cachedSummary, out string contractSha256)
         {
             cachedSummary = null;
+            contractSha256 = null;
             string broken;
             var d = _docs.Load(StateDoc, out broken);
             if (d == null) return null;
+            contractSha256 = Json.Str(d, "contract_sha256");
             var fp = new GameFingerprint
             {
                 Assembly = StampFrom(Json.Obj(d.ContainsKey("assembly") ? d["assembly"] : null)),
@@ -71,16 +78,18 @@ namespace NyangTalk.Adapters.GameLink
 
         /// <summary>
         /// App start / folder change: compare the fingerprint (size and time first, hash only if those changed);
-        /// run the full check only when it changed. Returns true when a full check ran.
+        /// run the full check when the game or embedded contract changed. Legacy summaries are rebuilt once.
+        /// Returns true when a full check ran.
         /// </summary>
         public bool Refresh(string gameDir, string fullProfileDir, AreaAvailability areas)
         {
             GameDir = gameDir;
             CheckReport cached;
-            var stored = LoadStoredFingerprint(out cached);
+            string cachedContractSha256;
+            var stored = LoadStoredFingerprint(out cached, out cachedContractSha256);
             var fp = GameCheck.Fingerprint(gameDir, stored);
             LastFingerprint = fp;
-            bool same = stored != null && cached != null && fp.Assembly != null && stored.Assembly != null && fp.Id == stored.Id && fp.UnityPlayerVersion == stored.UnityPlayerVersion;
+            bool same = cachedContractSha256 == _contractSha256 && stored != null && cached != null && fp.Assembly != null && stored.Assembly != null && fp.Id == stored.Id && fp.UnityPlayerVersion == stored.UnityPlayerVersion;
             if (same)
             {
                 LastReport = cached;
@@ -94,7 +103,7 @@ namespace NyangTalk.Adapters.GameLink
             Apply(report, areas);
             var doc = new Dictionary<string, object>
             {
-                { "assembly", StampTo(fp.Assembly) }, { "ggm", StampTo(fp.GlobalGameManagers) }, { "unity", fp.UnityPlayerVersion },
+                { "assembly", StampTo(fp.Assembly) }, { "ggm", StampTo(fp.GlobalGameManagers) }, { "unity", fp.UnityPlayerVersion }, { "contract_sha256", _contractSha256 },
                 { "areas", report.Areas.ToDictionary(kv => kv.Key, kv => (object)kv.Value) }, { "elapsed_ms", report.ElapsedMs }, { "mixing", (long)report.Mix.Count },
                 { "mix", report.Mix.Select(m => (object)new Dictionary<string, object> { { "assembly", m.Assembly }, { "type", m.Type }, { "member", m.Member }, { "required_by", m.RequiredBy }, { "fixable", m.Fixable } }).ToList() }
             };

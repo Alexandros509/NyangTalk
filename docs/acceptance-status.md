@@ -2,7 +2,7 @@
 
 `build.ps1` 실행 때 자동으로 생성된다. 손으로 고치지 않는다.
 
-생성: 2026-12-08 09:49 · 통과 347 · 실패 0
+생성: 2026-12-08 10:03 · 통과 350 · 실패 0
 
 | 명세 항목 | 검사 |
 |---|---|
@@ -26,7 +26,7 @@
 | 10-11.5 | PASS GameCheckTests.SyntheticChangesJudgedExactly |
 | 10-11.6 | PASS GameCheckTests.AlternateNameRecorded |
 | 10-11.7 | PASS GameCheckTests.BrokenSendAreaOnly<br>PASS GameLinkDomainTests.SendBrokenLocksOnlyInput<br>PASS UiTests.SendAreaBrokenLocksOnlyInput |
-| 10-11.8 | PASS GameCheckTests.CachedCheckKeepsMixingProblems<br>PASS GameCheckTests.SameFingerprintSkipsRecheck |
+| 10-11.8 | PASS GameCheckTests.CachedCheckKeepsMixingProblems<br>PASS GameCheckTests.ContractCacheNewAutomationProfileReplacesAnUnsupportedRealGameVerdict<br>PASS GameCheckTests.ContractCacheRechecksWhenTheContractChangesOnTheSameGame<br>PASS GameCheckTests.ContractCacheWithoutAnIdentityIsRebuiltOnce<br>PASS GameCheckTests.SameFingerprintSkipsRecheck |
 | 10-11.9 | PASS GameCheckTests.PluginUsesOnlyContractNames |
 | 10-5.2 | PASS GameCheckTests.PluginReferencesExistInGameLibraries<br>PASS ModParkingTests.KeptSetupProblemsPointToTheButton |
 | 10-7 | PASS GameCheckTests.BrokenSendAreaOnly<br>PASS GameCheckTests.CachedCheckKeepsMixingProblems<br>PASS GameLinkDomainTests.NoticeShownOnce |
@@ -203,7 +203,7 @@
 | R05 | PASS FileBoundaryAndRecoveryTests.AFileCreatedDuringRestoreIsNeverDeletedAndTheArchiveStaysRecoverable<br>PASS FileBoundaryAndRecoveryTests.DirectoryLeasePreventsAPathSwapUntilTheMutationEnds<br>PASS FileBoundaryAndRecoveryTests.RootAndNestedJunctionsNeverMoveTheOutsideSentinel |
 | R06 | PASS ConnectionLifecycleTests.ReplacedClearedAndDisabledBusesHaveExactlyOneActiveHandler<br>PASS RuntimeContractIntegrityTests.StructuredEmoteCallbacksAndRuntimeSignaturesMatchTheGameContract |
 | R07 | PASS ConnectionLifecycleTests.GameAndRoomChangesDuringReadNeverApplyOldRowsToTheNewRoom<br>PASS ConnectionLifecycleTests.OneIoJobRunsWithoutBlockingTheCallerAndCancellationSuppressesCallbacks<br>PASS ConnectionLifecycleTests.PermitWriteFailureDoesNotBlockChatAndUncertainWritesAreNotRetried<br>PASS ConnectionLifecycleTests.PreparedMessagesAreDurableBeforeUiApplicationAndArchiveViewsStaySeparate<br>PASS ConnectionLifecycleTests.QueuedWritesAreBoundedAndOldGameContextNeverWritesARequest<br>PASS ConnectionLifecycleTests.RealWindowStaysResponsiveDuringSlowHistoryAndReconnectWaitsForAFreshPoll<br>PASS ConnectionLifecycleTests.UiApplyFailureIsReportedAndDoesNotOccupyTheWorkerForever<br>PASS ReceiveIntegrityTests.AuxiliaryFilesStayBoundedAndDamageCannotStarveLaterResults<br>PASS ReceiveIntegrityTests.ReadsHaveByteAndRowLimitsAndRecoverAfterAnOversizedLine<br>PASS ReceiveIntegrityTests.ReceiptCacheDamageAndOlderAppWritesRebuildFromAuthoritativeHistory<br>PASS RequestIntegrityTests.AFullLedgerDoesNotForgetStillValidCommands<br>PASS RequestIntegrityTests.JsonRejectsAmbiguousKeysAndExcessiveNesting |
-| R08 | PASS FileBoundaryAndRecoveryTests.AutomationRequiresApprovedBytesAndKeepsThemStableWhileEnabled<br>PASS RuntimeContractIntegrityTests.StructuredEmoteCallbacksAndRuntimeSignaturesMatchTheGameContract |
+| R08 | PASS FileBoundaryAndRecoveryTests.AutomationRequiresApprovedBytesAndKeepsThemStableWhileEnabled<br>PASS GameCheckTests.ContractCacheNewAutomationProfileReplacesAnUnsupportedRealGameVerdict<br>PASS RuntimeContractIntegrityTests.StructuredEmoteCallbacksAndRuntimeSignaturesMatchTheGameContract |
 | R09 | PASS FileBoundaryAndRecoveryTests.AFileCreatedDuringRestoreIsNeverDeletedAndTheArchiveStaysRecoverable<br>PASS FileBoundaryAndRecoveryTests.ConcurrentInstallerIsBlockedByTheGameScopedMutex<br>PASS FileBoundaryAndRecoveryTests.InterruptedInstallRecoversFilesAndOwnershipBeforeAnotherInstall<br>PASS FileBoundaryAndRecoveryTests.RecoveryPreservesAnUnexpectedUserChange |
 | R10 | PASS UpdateIntegrityTests.AFailedLaterCheckKeepsTheReadyBanner<br>PASS UpdateIntegrityTests.ASequenceCannotBeReusedForDifferentSignedMetadata<br>PASS UpdateIntegrityTests.DamagedTrustStateAndAnOldCheckCannotWeakenAcceptedSequence<br>PASS UpdateIntegrityTests.EmbeddedNextKeyWorksButAnAnnouncedUnknownKeyIsNotTrusted<br>PASS UpdateIntegrityTests.SignedExpiryFutureClockAndFormatRollbackAreDifferentFailures<br>PASS UpdateIntegrityTests.StageFailureKeepsThePreviouslyReadyAssetAndReportsItsPhase |
 | UX | PASS LobbyIntegrityTests.CommandsBindAllContextAndCannotReplayAfterRoomChange<br>PASS LobbyIntegrityTests.NativeFullClosedDeniedAndChangedRoomsNeverReportFalseSuccess<br>PASS LobbyIntegrityTests.NativeJoinAndLeaveWaitForActualStateAndRejectLateCallbacks<br>PASS LobbyIntegrityTests.NativeLookupDoesNotLeaveOrJoinAndRequiresProof<br>PASS ModParkingTests.NyangTalkRuntimeFilesDoNotOfferArchivingItsOwnInstallation<br>PASS ModParkingTests.UnifiedPreviewDetectsChangedFilesAndRefusesDuplicateWork<br>PASS UpdateDeliveryTests.CancellingAnAutomaticDownloadPublishesNothingAndAllowsExplicitRetry<br>PASS UxWorkflowTests.AnUnownedLegacyDraftRequiresExplicitRecoveryAndNeverOverwritesNewText<br>PASS UxWorkflowTests.DraftsStayWithTheirRoomThroughSwitchArchiveAndRestart<br>PASS UxWorkflowTests.FailedJoinShowsTheActualOutsideStateAndNeverAutomaticallyReturnsOrRetries<br>PASS UxWorkflowTests.FileWorkSurvivesSettingsCloseAndDefersMainCloseUntilItsSafeEnd<br>PASS UxWorkflowTests.GameLaunchRequiresTheExplicitButtonAndOldComponentsGiveAnActionableReason<br>PASS UxWorkflowTests.LateResultsCannotMoveANewerRoomOrResendAnUnknownRequest<br>PASS UxWorkflowTests.LobbyActionsFitNarrowWindowsAndLargeFontsInAllThreeLanguages<br>PASS UxWorkflowTests.LobbyLookupConfirmationJoinAndLeaveUseActualGameState<br>PASS UxWorkflowTests.OldFailuresCannotAppearOrRetryIntoAnotherRoomAndRestoreToTheirOriginalDraft |
@@ -217,6 +217,7 @@
 | compatibility | PASS CatalogCompatibilityTests.AlreadyCompatibleCatalogAndUnexpectedPatchesRemainUntouched<br>PASS CatalogCompatibilityTests.InspectionReadsOnlyTheHeaderAndHandlesShortReads<br>PASS CatalogCompatibilityTests.KnownRuntimeMismatchChangesOnlyTheCatalogMagic<br>PASS CatalogCompatibilityTests.OnlyTheExactKnownMutableCatalogFieldIsEligible<br>PASS CatalogCompatibilityTests.ProductionPathNeverChangesFilesAndSurfacesReadErrors<br>PASS CatalogCompatibilityTests.UnknownHeadersVersionsAndShortInputsFailClosed |
 | component-io | PASS ComponentErrorNoticeTests.HealthyStatusRemovesOldWarningAndLetsARecurrenceShowAgain<br>PASS ComponentIoTests.PermitReaderAllowsTheAtomicWritersExistingHandle<br>PASS ComponentIoTests.PermitSnapshotsStayCompleteDuringAtomicReplacement<br>PASS ComponentIoTests.RecoveredOperationClearsOnlyItsOwnCurrentFault<br>PASS ComponentIoTests.SnapshotReaderRejectsOversizedControlFiles |
 | context | PASS UxWorkflowTests.DraftsStayWithTheirRoomThroughSwitchArchiveAndRestart<br>PASS UxWorkflowTests.OldFailuresCannotAppearOrRetryIntoAnotherRoomAndRestoreToTheirOriginalDraft |
+| contract-cache | PASS GameCheckTests.ContractCacheNewAutomationProfileReplacesAnUnsupportedRealGameVerdict<br>PASS GameCheckTests.ContractCacheRechecksWhenTheContractChangesOnTheSameGame<br>PASS GameCheckTests.ContractCacheWithoutAnIdentityIsRebuiltOnce |
 | doorstop | PASS HealthLogResendTests.LoaderNotLoadedIsNamedAndOffersReinstall<br>PASS InstallerTests.InstalledDoorstopConfigIgnoresInheritedDisableSwitch |
 | draft | PASS ComposeWorkflowTests.SubmitClearsImmediatelyAndRestoringNeverSilentlyReplacesANewerDraft |
 | drafts | PASS UxWorkflowTests.AnUnownedLegacyDraftRequiresExplicitRecoveryAndNeverOverwritesNewText<br>PASS UxWorkflowTests.DraftsStayWithTheirRoomThroughSwitchArchiveAndRestart |
@@ -225,6 +226,7 @@
 | filter | PASS ComposeWorkflowTests.FilterGuidanceAndRestoreActionsFitAllSupportedLanguagesAndSizes |
 | flow | PASS UxWorkflowTests.LobbyLookupConfirmationJoinAndLeaveUseActualGameState |
 | fonts | PASS DistributionTests.BundledFontsRemainUsableAfterOtherFamiliesLoadAndGarbageCollection |
+| game-update | PASS GameCheckTests.ContractCacheNewAutomationProfileReplacesAnUnsupportedRealGameVerdict<br>PASS GameCheckTests.ContractCacheRechecksWhenTheContractChangesOnTheSameGame<br>PASS GameCheckTests.ContractCacheWithoutAnIdentityIsRebuiltOnce |
 | history | PASS EmoteHistoryTests.EmoteMetadataWriteFailureKeepsImagesUsableAndDoesNotRetryOnEveryFrame<br>PASS EmoteHistoryTests.EmoteNamesPersistAndMissingLiveEntriesCannotEraseCachedPictures<br>PASS EmoteHistoryTests.OldArchivedEmotesRenderTheirExistingImagesAfterRestartWithoutLiveMetadata |
 | i18n | PASS ConnectorNoticeTests.NoticeWrapsInNarrowWindowsInEveryLanguageAndSettingsShowBothVersions |
 | install | PASS ModParkingTests.NyangTalkRuntimeFilesDoNotOfferArchivingItsOwnInstallation<br>PASS ModParkingTests.UnifiedPreviewDetectsChangedFilesAndRefusesDuplicateWork |
@@ -273,7 +275,7 @@
 
 ## 측정값 (이 개발 PC에서 측정, 다른 PC 결과 아님)
 
-- 게임 구조 검사(실제 게임 파일 읽기 전용): 어셈블리 69개, 타입 10789개, 310 ms (목표 3,000 ms), 혼용 문제 0건
+- 게임 구조 검사(실제 게임 파일 읽기 전용): 어셈블리 69개, 타입 10789개, 320 ms (목표 3,000 ms), 혼용 문제 0건
 - 기본 밝게 원본 유지: subtext/window 대비 2.29:1 (4.5 기준 예외)
 - 기본 밝게 원본 유지: subtext/panel 대비 3.65:1 (4.5 기준 예외)
 - 기본 밝게 원본 유지: notice/pill 대비 3.31:1 (4.5 기준 예외)
@@ -289,7 +291,7 @@
 - 70-3.10 Compact/large cell 20 circle {X=18,Y=9,Width=10,Height=10} cat {X=15,Y=9,Width=16,Height=10}
 - scroll bar pictures: 72 (chat, saved rooms, participants, search; 6 themes x light/dark)
 - settings window pictures: 84 (6 themes x 2 x 7 categories), no Windows grey pixel
-- 3,000개 기록 읽기+묶기: 25 ms (목표 1,500 ms, 화면 그리기 제외), 관리 힙 증가 약 5 MB
+- 3,000개 기록 읽기+묶기: 34 ms (목표 1,500 ms, 화면 그리기 제외), 관리 힙 증가 약 5 MB
 - 내 말풍선 테스트(11pt): 실제 글자 폭 39px, 보이는 좌/우 여백 9/9px
 - 배치 계산 검사 조합 수: 1296 (너비 2 × 테마 6 × 채팅 모양 3 × 프리셋 4 × 색 위치 3 × 내 캐릭터 3)
-- 3,000개 표시(기록 읽기·묶기·배치·첫 그리기): 730 ms (목표 1,500 ms). 검사 프로세스 작업 집합 231 MB, 개인 바이트 179 MB — 검사 실행기 전체 값이라 앱 단독 값이 아님
+- 3,000개 표시(기록 읽기·묶기·배치·첫 그리기): 678 ms (목표 1,500 ms). 검사 프로세스 작업 집합 232 MB, 개인 바이트 175 MB — 검사 실행기 전체 값이라 앱 단독 값이 아님

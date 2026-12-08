@@ -1,0 +1,5 @@
+{
+  "ko": "12월 8일 게임 빌드의 상자 자동화를 지원하며, 기존의 미지원 검사 캐시가 남아 있어도 새 허용 목록으로 다시 확인합니다. 구성요소 0.1.10이 없다면 설정 → 연결 → 연결 설치·업데이트에서 적용하고 게임을 재시작하세요. 이미 0.1.10을 설치했다면 앱 업데이트만 하면 됩니다. 대화·설정·자동화 동의와 횟수 제한은 유지합니다.",
+  "en": "Supports chest automation on the December 8 game build and refreshes an earlier unsupported verdict when the embedded allow list changes. Install connector 0.1.10 through Settings → Connection and restart the game. If 0.1.10 is already installed, only the app update is needed. Chats, settings, consent and limits are preserved.",
+  "ja": "12月8日のゲームビルドの宝箱自動開封に対応し、以前の非対応判定がキャッシュに残っていても新しい許可リストで再検査します。設定 → 接続でコンポーネント0.1.10を導入し、ゲームを再起動してください。0.1.10導入済みならアプリの更新だけで適用されます。会話・設定・同意・回数制限は維持します。"
+}
