@@ -76,7 +76,7 @@ namespace NyangTalk.App
         public static void Emotes(SettingsForm f, ChatView v)
         {
             var t = SampleTime;
-            var plan = new[] { new object[] { A, "heart", 0 }, new object[] { B, "star", 5 }, new object[] { A, "heart", 10 }, new object[] { A, "heart", 20 },
+            var plan = new[] { new object[] { A, "mark", 0 }, new object[] { B, "star", 5 }, new object[] { A, "mark", 10 }, new object[] { A, "heart", 20 },
                                new object[] { B, "star", 25 }, new object[] { A, "star", 45 }, new object[] { A, "heart", 50 }, new object[] { B, "heart", 70 },
                                new object[] { A, "heart", 170 }, new object[] { A, "heart", 250 } };
             var ms = new List<ChatMessage>();
@@ -158,15 +158,19 @@ namespace NyangTalk.App
             }
             public Image Emote(string file)
             {
-                if (file != "sample-heart" && file != "sample-star") return null;
+                if (file != "sample-heart" && file != "sample-star" && file != "sample-mark") return null;
                 Image image;
                 if (_images.TryGetValue(file, out image)) return image;
-                var bitmap = new Bitmap(48, 48);
+                var bitmap = new Bitmap(file == "sample-mark" ? 12 : 48, 48);
                 using (var g = Graphics.FromImage(bitmap))
                 using (var shape = new GraphicsPath())
                 {
                     g.SmoothingMode = SmoothingMode.AntiAlias;
-                    if (file == "sample-heart")
+                    if (file == "sample-mark")
+                    {
+                        using (var brush = new SolidBrush(Color.IndianRed)) { g.FillRectangle(brush, 2, 1, 8, 32); g.FillEllipse(brush, 2, 38, 8, 8); }
+                    }
+                    else if (file == "sample-heart")
                     {
                         shape.AddBezier(24, 43, -9, 19, 6, -4, 24, 13);
                         shape.AddBezier(24, 13, 42, -4, 57, 19, 24, 43);

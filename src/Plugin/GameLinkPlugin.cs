@@ -63,7 +63,7 @@ namespace NyangTalk.GameLink
 
         private void OnEnable() { if (_automationContract != null) StartAutomationValidation(_automationContract); Diag("OnEnable"); }
         private void OnDisable() { Safe("unhook", ReleaseRuntime); Diag("OnDisable"); }
-        private void OnDestroy() { Safe("unhook", ReleaseRuntime); if (_messageWriter != null) _messageWriter.Complete(0); Diag("OnDestroy"); }
+        private void OnDestroy() { Safe("unhook", ReleaseRuntime); Safe("emote-repair-close", CloseEmoteRepairScan); if (_messageWriter != null) _messageWriter.Complete(0); Diag("OnDestroy"); }
         private void OnApplicationQuit()
         {
             if (_messageWriter == null) return;

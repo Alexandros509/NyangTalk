@@ -23,6 +23,7 @@ namespace NyangTalk.GameLink
         private readonly ChestAutomaton _chest = new ChestAutomaton();
         private readonly string _gameSession = Guid.NewGuid().ToString("N");
         private bool _pictureLoop;
+        private IEnumerator<string> _oldEmotePictures;
 
         private void StartPictureLoop()
         {
@@ -30,7 +31,28 @@ namespace NyangTalk.GameLink
             _pictureLoop = true;
             _emotes.FileExists = f => File.Exists(Path.Combine(_dir, f));
             _portraits.FileExists = _emotes.FileExists;
+            // Old square exports have already lost their aspect ratio. Rebuild them in idle frames under a new path
+            // so the desktop image cache also notices the replacement; leave the original files available meanwhile.
+            var folder = Path.Combine(_dir, Exchange.EmoteDir);
+            try { if (Directory.Exists(folder)) _oldEmotePictures = Directory.EnumerateFiles(folder, "*.png").GetEnumerator(); }
+            catch (IOException ex) { Logger.LogWarning("emote repair scan: " + ex.GetType().Name); }
+            catch (UnauthorizedAccessException ex) { Logger.LogWarning("emote repair scan: " + ex.GetType().Name); }
             StartCoroutine(PictureLoop());
+        }
+
+        private void CloseEmoteRepairScan()
+        {
+            if (_oldEmotePictures == null) return;
+            _oldEmotePictures.Dispose(); _oldEmotePictures = null;
+        }
+
+        private string NextOldEmotePicture()
+        {
+            if (_oldEmotePictures == null) return null;
+            try { if (_oldEmotePictures.MoveNext()) return _oldEmotePictures.Current; }
+            catch (IOException ex) { Logger.LogWarning("emote repair scan: " + ex.GetType().Name); }
+            catch (UnauthorizedAccessException ex) { Logger.LogWarning("emote repair scan: " + ex.GetType().Name); }
+            CloseEmoteRepairScan(); return null;
         }
 
         // ------------------------------------------------------------ 50-SPEC 7장: chat filter
@@ -135,6 +157,19 @@ namespace NyangTalk.GameLink
                 var key = _emotes.Next();
                 bool emote = key != null;
                 if (key == null) key = _portraits.Next();
+                if (key == null)
+                {
+                    int oldId;
+                    var oldFile = NextOldEmotePicture();
+                    if (oldFile != null && int.TryParse(Path.GetFileNameWithoutExtension(oldFile), out oldId) && oldId >= 0)
+                    {
+                        var repaired = Exchange.EmotePicture(oldId);
+                        // Existing corrected files are usable by history, but are not marked rendered for this game
+                        // run: a later live emote must still be exported from the game's current item artwork.
+                        if (!File.Exists(Path.Combine(_dir, repaired))) _emotes.Request(oldId.ToString());
+                    }
+                    key = _emotes.Next(); emote = key != null;
+                }
                 if (key == null) continue;
                 try
                 {
@@ -155,8 +190,10 @@ namespace NyangTalk.GameLink
             var item = Item(id);
             var icon = item == null ? null : _c.Get("item.icon", item) as Sprite;
             if (icon == null) return null;
-            var rel = Exchange.EmoteDir + "/" + id + ".png";
-            var png = Render(new List<KeyValuePair<Sprite, Rect>> { new KeyValuePair<Sprite, Rect>(icon, new Rect(0, 0, 1, 1)) }, 64);
+            var rel = Exchange.EmotePicture(id);
+            var fit = PictureGeometry.Contain(icon.rect.width, icon.rect.height, 1, 1);
+            var png = Render(new List<KeyValuePair<Sprite, Rect>> { new KeyValuePair<Sprite, Rect>(icon,
+                new Rect((float)fit.X, (float)fit.Y, (float)fit.Width, (float)fit.Height)) }, 64);
             if (png == null) return null;
             Save(rel, png);
             return rel;

@@ -41,7 +41,7 @@ namespace NyangTalk.Tests
             using (var rig = new UiRig("preview-editors", 4))
             using (var settings = SettingsWindowTests.Open(rig))
             {
-                settings.ShowCategory("chat");
+                settings.ShowCategory("emote");
                 var view = Preview(settings);
                 A.True(view.Rows.SelectMany(r => r.Parts).Any(p => p.Kind == NyangTalk.App.Rendering.PartKind.Image), "sample emotes have actual pictures");
                 string before = Pixels(view);
@@ -63,7 +63,7 @@ namespace NyangTalk.Tests
                 A.False(before == Pixels(view), "manual sample colours differ from auto");
                 A.True(manual.OrderBy(p => p.Key).SequenceEqual(rig.Host.Prefs.Colors.Manual.OrderBy(p => p.Key)), "sample colours never change saved people");
 
-                settings.ShowCategory("screen");
+                settings.ShowCategory("look");
                 var header = settings.Area.Content.Controls.OfType<Previews.Header>().Single();
                 before = Pixels(header); Key(settings.Editor("screen.headerButtons").Controls[1], Keys.Space);
                 A.Eq("pill", rig.Host.Prefs.Settings.Get("screen.headerButtons"), "pill selected");
@@ -96,7 +96,7 @@ namespace NyangTalk.Tests
                 {
                     rig.Host.Prefs.Settings.Set("screen.font", family);
                     rig.Host.Prefs.Settings.Set("screen.fontSize", size); System.Windows.Forms.Application.DoEvents();
-                    foreach (string category in new[] { "screen", "chat", "people", "char" })
+                    foreach (string category in new[] { "look", "emote", "chat", "people", "char" })
                     {
                         settings.ShowCategory(category);
                         foreach (var view in settings.Area.Content.Controls.OfType<ChatView>())
@@ -127,7 +127,7 @@ namespace NyangTalk.Tests
                 int badge = -1; bool flash = false;
                 rig.Form.SetTaskbarBadge = (h, n) => badge = n;
                 rig.Form.FlashTaskbar = (h, on) => flash = on;
-                settings.ShowCategory("chat");
+                settings.ShowCategory("notify");
                 var button = settings.Area.Content.Controls.OfType<Button>().Single(b => b.Text == rig.Host.Prefs.L("settings.notifyPreview"));
                 int unread = rig.Host.Chat.Unread.Unread;
                 button.PerformClick(); A.Eq(3, badge, "actual preview button sets sample badge");

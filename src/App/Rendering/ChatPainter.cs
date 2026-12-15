@@ -61,7 +61,11 @@ namespace NyangTalk.App.Rendering
                         break;
                     case PartKind.Image:
                         var pic = picture == null ? null : picture(p.Text);
-                        if (pic != null) g.DrawImage(pic, r);
+                        if (pic != null)
+                        {
+                            var fit = NyangTalk.Shared.PictureGeometry.Contain(pic.Width, pic.Height, r.Width, r.Height);
+                            g.DrawImage(pic, new RectangleF(r.X + (float)fit.X, r.Y + (float)fit.Y, (float)fit.Width, (float)fit.Height));
+                        }
                         break;
                     case PartKind.Avatar:
                         var img = portrait == null ? null : portrait(row.SenderId);

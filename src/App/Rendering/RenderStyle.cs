@@ -24,6 +24,7 @@ namespace NyangTalk.App.Rendering
         public DisplayNameMode NameMode = DisplayNameMode.AliasThenOriginal;
         public bool Clock24 = true;
         public bool EmoteAsImage = true;
+        public int EmoteSize = 28;
         // character (70-SPEC 2.3)
         public bool ShowCats = true;
         public string CatSize = "normal";
@@ -51,6 +52,7 @@ namespace NyangTalk.App.Rendering
                 NameMode = nameMode,
                 Clock24 = s.Get("chat.clock") == "24",
                 EmoteAsImage = s.Get("chat.emoteDisplay") == "image",
+                EmoteSize = s.GetInt("chat.emoteSize"),
                 ShowCats = s.GetBool("char.show"),
                 CatSize = s.Get("char.size"),
                 CatCompact = s.GetBool("char.compact"),

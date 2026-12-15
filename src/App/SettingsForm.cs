@@ -19,7 +19,7 @@ namespace NyangTalk.App
     /// </summary>
     public sealed class SettingsForm : Form, IMessageFilter
     {
-        public static readonly string[] Categories = { "screen", "chat", "people", "char", "auto", "link", "about" };
+        public static readonly string[] Categories = { "screen", "look", "chat", "emote", "people", "char", "notify", "auto", "link", "about" };
 
         /// <summary>Settings shown elsewhere: language in the top row, the game folder in the connection status.</summary>
         public static readonly string[] NotRows = { "ui.language", "link.gameDir" };
@@ -28,11 +28,12 @@ namespace NyangTalk.App
         public static readonly string[][] Groups =
         {
             new[] { "screen", "group.window", "screen.windowSize", "screen.layout", "screen.sidebarWidth", "screen.sidebarCollapsed", "screen.topmost", "screen.border", "screen.opacity", "screen.opacityHover" },
-            new[] { "screen", "group.look", "screen.preset", "screen.theme", "screen.dark", "screen.chatShape", "screen.headerButtons", "screen.tailBubble" },
-            new[] { "screen", "group.text", "screen.font", "screen.fontSize" },
-            new[] { "chat", "group.emote", "chat.emoteDisplay", "chat.emoteMode", "chat.emoteWindow" },
+            new[] { "look", "group.look", "screen.preset", "screen.theme", "screen.dark", "screen.chatShape", "screen.headerButtons", "screen.tailBubble" },
+            new[] { "look", "group.text", "screen.font", "screen.fontSize" },
+            new[] { "emote", "group.emotePicture", "chat.emoteDisplay", "chat.emoteSize" },
+            new[] { "emote", "group.emoteGrouping", "chat.emoteMode", "chat.emoteWindow" },
             new[] { "chat", "group.messages", "chat.hideMeows", "chat.clock" },
-            new[] { "chat", "group.notify", "notify.mode", "notify.content" },
+            new[] { "notify", "group.notify", "notify.mode", "notify.content" },
             new[] { "chat", "group.records", "chat.retentionDays", "chat.searchIgnoreCase", "chat.searchIgnoreWidth" },
             new[] { "people", "group.names", "people.nameMode" },
             new[] { "people", "group.colors", "people.colorMode", "people.colorPlacement" },
@@ -266,19 +267,26 @@ namespace NyangTalk.App
             {
                 case "screen":
                     p.Group("screen", "group.window");
-                    p.Group("screen", "group.look");
+                    break;
+                case "look":
+                    p.Group("look", "group.look");
+                    p.Group("look", "group.text");
                     p.Preview("preview.look", 210, v => Previews.Conversation(this, v, false));
-                    p.Group("screen", "group.text");
+                    break;
+                case "emote":
+                    p.Group("emote", "group.emotePicture");
+                    p.Group("emote", "group.emoteGrouping");
+                    p.Preview("preview.emote", 230, v => Previews.Emotes(this, v));
                     break;
                 case "chat":
-                    p.Group("chat", "group.emote");
-                    p.Preview("preview.emote", 230, v => Previews.Emotes(this, v));
                     p.Group("chat", "group.messages");
                     p.Preview("preview.messages", 210, v => Previews.Messages(this, v));
-                    p.Group("chat", "group.notify");
+                    p.Group("chat", "group.records");
+                    break;
+                case "notify":
+                    p.Group("notify", "group.notify");
                     var result = p.Note("", false);
                     p.Buttons(p.Button(L("settings.notifyPreview"), () => { result.Text = NotifyPreview == null ? "" : NotifyPreview(_prefs.Settings.Get("notify.mode")); p.Relayout(); }, "tip.notifyPreview"));
-                    p.Group("chat", "group.records");
                     break;
                 case "people":
                     // 내 별명 first, with its current value, so it is found without knowing about right-click
@@ -379,6 +387,7 @@ namespace NyangTalk.App
             _page.Enable("screen.opacityHover", s.GetInt("screen.opacity") < 100);
             _page.Enable("people.colorPlacement", s.Get("people.colorMode") != "none");
             _page.Enable("notify.content", s.Get("notify.mode") != "off");
+            _page.Enable("chat.emoteSize", s.Get("chat.emoteDisplay") == "image");
             bool cats = s.GetBool("char.show");
             foreach (var k in new[] { "char.size", "char.compact", "char.shape", "char.scope", "char.continuation", "char.mine" }) _page.Enable(k, cats);
             bool compact = s.Get("screen.chatShape") == "compact";

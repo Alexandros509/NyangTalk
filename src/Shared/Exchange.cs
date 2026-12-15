@@ -13,7 +13,7 @@ namespace NyangTalk.Shared
     public static class Exchange
     {
         public const string Schema = "1.1.0";
-        public const string ComponentVersion = "0.1.11";
+        public const string ComponentVersion = "0.1.12";
         public const int RequestVersion = 2;
         public const string StatusFile = "status.json";
         public const string ParticipantsFile = "participants.json";
@@ -25,6 +25,8 @@ namespace NyangTalk.Shared
         public const string ResultsDir = "results";
         public const string PortraitDir = "portraits";
         public const string EmoteDir = "emotes";
+        public const string EmotePictureFormat = "fit-v1";
+        public static string EmotePicture(int id) { return EmoteDir + "/" + EmotePictureFormat + "/" + id.ToString(CultureInfo.InvariantCulture) + ".png"; }
         public const int MaxRequestBytes = 8 * 1024;
         public static readonly TimeSpan RequestLifetime = TimeSpan.FromSeconds(30);
 

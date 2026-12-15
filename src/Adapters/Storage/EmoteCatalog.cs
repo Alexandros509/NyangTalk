@@ -17,7 +17,7 @@ namespace NyangTalk.Adapters.Storage
         private readonly object _saveGate = new object();
         private int _revision;
         private readonly Dictionary<string, string> _names = new Dictionary<string, string>();
-        private readonly Dictionary<string, bool> _pictures = new Dictionary<string, bool>();
+        private readonly Dictionary<string, string> _pictures = new Dictionary<string, string>();
         private bool _dirty;
         private DateTime _retryAt;
         private int _generation;
@@ -42,16 +42,15 @@ namespace NyangTalk.Adapters.Storage
         {
             if (!ValidId(id)) return null;
             string name; lock (_gate) _names.TryGetValue(id, out name);
-            var file = Path.Combine(_folder, id + ".png");
-            if (!File.Exists(file)) file = null;
+            var file = PictureFile(id);
             return file == null && name == null ? null : new EmoteInfo { File = file, Name = name };
         }
 
         public bool Remember(IDictionary<string, EmoteInfo> live)
         {
             bool changed = false;
-            var pictures = new Dictionary<string, bool>();
-            if (live != null) foreach (var item in live) if (ValidId(item.Key)) pictures[item.Key] = File.Exists(Path.Combine(_folder, item.Key + ".png"));
+            var pictures = new Dictionary<string, string>();
+            if (live != null) foreach (var item in live) if (ValidId(item.Key)) pictures[item.Key] = PictureFile(item.Key);
             lock (_gate)
             {
                 if (live != null) foreach (var item in live)
@@ -60,12 +59,20 @@ namespace NyangTalk.Adapters.Storage
                     string old;
                     if (!string.IsNullOrWhiteSpace(item.Value.Name) && item.Value.Name.Length <= 256 && (!_names.TryGetValue(item.Key, out old) || old != item.Value.Name))
                     { _names[item.Key] = item.Value.Name; _dirty = changed = true; _revision++; }
-                    bool had, exists = pictures[item.Key];
-                    if (!_pictures.TryGetValue(item.Key, out had) || had != exists) { _pictures[item.Key] = exists; changed = true; }
+                    string had, file = pictures[item.Key];
+                    if (!_pictures.TryGetValue(item.Key, out had) || had != file) { _pictures[item.Key] = file; changed = true; }
                 }
                 if (changed) _generation++;
             }
             SavePending(); return changed;
+        }
+
+        private string PictureFile(string id)
+        {
+            var current = Path.Combine(_folder, Exchange.EmotePictureFormat, id + ".png");
+            if (File.Exists(current)) return current;
+            var old = Path.Combine(_folder, id + ".png");
+            return File.Exists(old) ? old : null;
         }
 
         private void SavePending()

@@ -112,7 +112,7 @@ namespace NyangTalk.Tests
             using (var rig = new UiRig("notification-target", 0))
             using (var settings = SettingsWindowTests.Open(rig))
             {
-                settings.ShowCategory("chat");
+                settings.ShowCategory("notify");
                 var target = (ThemedChoice)settings.Editor("notify.content");
                 A.Eq("대화 + 이모티콘", target.SelectedText, "default shown in actual editor");
                 Down(target);
@@ -158,7 +158,7 @@ namespace NyangTalk.Tests
                 foreach (var lang in Strings.Languages)
                 {
                     rig.Host.Prefs.Settings.Set("ui.language", lang);
-                    settings.RebuildNow(); settings.ShowCategory("chat");
+                    settings.RebuildNow(); settings.ShowCategory("notify");
                     var target = (ThemedChoice)settings.Editor("notify.content");
                     var expected = Settings.Def("notify.content").Choices.Select(v => Strings.ValueLabel("notify.content", v, lang));
                     A.Eq(string.Join("|", expected), string.Join("|", target.Items), "localized choices: " + lang);

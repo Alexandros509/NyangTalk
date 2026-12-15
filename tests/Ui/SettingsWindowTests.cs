@@ -233,9 +233,9 @@ namespace NyangTalk.Tests
         {
             A.True(Settings.Def("screen.gpu") == null, "no graphics acceleration");
             A.True(Settings.Def("update.urlOverride") == null, "no update address field");
-            A.False(SettingsForm.Categories.Contains("notify"), "no separate notification category");
-            A.Eq("chat", SettingsForm.CategoryOf("notify.mode"), "notifications are a group in the chat category");
-            A.False(Strings.Table.ContainsKey("settings.cat.notify"), "no notification category label left");
+            A.Eq("notify", SettingsForm.CategoryOf("notify.mode"), "notifications have their own category");
+            A.Eq("emote", SettingsForm.CategoryOf("chat.emoteSize"), "emote size is next to display and grouping");
+            A.Eq("look", SettingsForm.CategoryOf("screen.fontSize"), "theme and font choices are together");
             using (var rig = new UiRig("settings-removed", 5))
             using (var f = Open(rig))
             {
@@ -258,12 +258,13 @@ namespace NyangTalk.Tests
             using (var f = Open(rig))
             {
                 var s = rig.Host.Prefs.Settings;
-                f.ShowCategory("screen");
+                f.ShowCategory("look");
                 s.Set("screen.preset", "basic");
                 A.False(f.IsEditorEnabled("screen.tailBubble"), "tail disabled outside the mobile design");
                 A.True(f.Editor("screen.tailBubble").Visible, "and still visible");
                 s.Set("screen.preset", "mobile"); s.Set("screen.chatShape", "bubble");
                 A.True(f.IsEditorEnabled("screen.tailBubble"), "tail enabled for mobile bubbles");
+                f.ShowCategory("screen");
                 A.False(f.IsEditorEnabled("screen.sidebarWidth"), "sidebar width disabled in the single layout");
                 s.Set("screen.opacity", 100);
                 A.False(f.IsEditorEnabled("screen.opacityHover"), "hover-opaque means nothing at 100%");
@@ -274,14 +275,16 @@ namespace NyangTalk.Tests
                 foreach (var l in All(f.Area.Content).OfType<Label>()) A.False(System.Text.RegularExpressions.Regex.IsMatch(l.Text, @"\b(OK|points|limit|permit|busy|Cosmetic)\b"), "no raw codes in the log: " + l.Text);
 
                 // Ctrl+Tab / Ctrl+Shift+Tab, scroll position remembered per category
+                f.Size = new Size(560, 420);
+                System.Windows.Forms.Application.DoEvents();
                 f.ShowCategory("screen");
                 f.Area.ScrollTo(200);
                 int remembered = f.Area.Offset;
-                A.True(remembered > 0, "screen page scrolls at 720x680");
+                A.True(remembered > 0, "window settings scroll in a short settings window");
                 var key = typeof(SettingsForm).GetMethod("ProcessCmdKey", BindingFlags.NonPublic | BindingFlags.Instance);
                 var msg = new Message();
                 key.Invoke(f, new object[] { msg, Keys.Control | Keys.Tab });
-                A.Eq("chat", f.Category, "Ctrl+Tab: next category");
+                A.Eq("look", f.Category, "Ctrl+Tab: next category");
                 A.Eq(0, f.Area.Offset, "a new category starts at the top");
                 key.Invoke(f, new object[] { msg, Keys.Control | Keys.Shift | Keys.Tab });
                 A.Eq("screen", f.Category, "Ctrl+Shift+Tab: previous category");

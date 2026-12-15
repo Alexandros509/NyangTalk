@@ -42,6 +42,7 @@ namespace NyangTalk.Domain.Preferences
             C("screen.sidebarCollapsed", "false", "false", "true"),
             C("screen.tailBubble", "true", "false", "true"),
             C("chat.emoteDisplay", "image", "image", "name"),
+            new SettingDef { Key = "chat.emoteSize", Default = "28", Min = 16, Max = 64, Step = 4 },
             C("chat.emoteMode", "A1", "A1", "A2", "B", "C"),
             C("chat.emoteWindow", "15", "15", "30", "180"),
             C("chat.hideMeows", "false", "false", "true"),

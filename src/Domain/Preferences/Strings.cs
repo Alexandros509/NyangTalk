@@ -110,8 +110,11 @@ namespace NyangTalk.Domain.Preferences
             T("people.saveFailed", "저장하지 못했어요", "Could not save", "保存できませんでした");
             T("settings.saveFailed", "적용은 됐지만 저장하지 못했어요", "Applied, but could not be saved", "適用されましたが保存できませんでした");
             T("settings.broken", "설정 파일이 깨져 기본값으로 시작했어요. 원래 파일은 {0}에 남겼어요", "The settings file was damaged; started with defaults. The original was kept as {0}", "設定ファイルが壊れていたため既定値で起動しました。元のファイルは{0}に残しました");
-            T("settings.cat.screen", "화면", "Display", "画面");
-            T("settings.cat.chat", "대화", "Chat", "会話");
+            T("settings.cat.screen", "창·배치", "Window & layout", "ウィンドウ・配置");
+            T("settings.cat.look", "테마·글꼴", "Theme & text", "テーマ・文字");
+            T("settings.cat.chat", "대화·기록", "Chat & history", "会話・履歴");
+            T("settings.cat.emote", "이모티콘", "Emotes", "エモート");
+            T("settings.cat.notify", "알림", "Notifications", "通知");
             T("settings.cat.people", "사람", "People", "人");
             T("settings.cat.char", "캐릭터", "Characters", "キャラクター");
             T("settings.cat.auto", "자동 기능", "Automation", "自動機能");

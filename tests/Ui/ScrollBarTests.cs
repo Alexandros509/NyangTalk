@@ -265,13 +265,13 @@ namespace NyangTalk.Tests
                 var button = f.Area.Content.Controls.OfType<Button>().First(b => b.Text == rig.Host.Prefs.L("people.myAlias"));
                 A.True(button.Enabled, "can set my nickname");
                 A.True(labels.IndexOf(rig.Host.Prefs.L("group.myAlias")) < labels.IndexOf(rig.Host.Prefs.L("group.names")), "before the other groups");
-                foreach (var cat in new[] { "screen", "chat", "people", "char" })
+                foreach (var cat in new[] { "look", "emote", "chat", "people", "char" })
                 {
                     f.ShowCategory(cat);
                     foreach (var v in f.Area.Content.Controls.OfType<NyangTalk.App.Controls.ChatView>())
                         A.True(v.Height >= v.TotalHeight, cat + " preview shows every sample line (" + v.Height + " < " + v.TotalHeight + ")");
                 }
-                f.ShowCategory("screen");
+                f.ShowCategory("look");
                 rig.Host.Prefs.Settings.Set("screen.preset", "basic");
                 A.Eq(rig.Host.Prefs.L("why.screen.tailBubble"), f.Page.Rows["screen.tailBubble"].Note.Text, "a greyed item says why");
                 rig.Host.Prefs.Settings.Set("screen.preset", "mobile"); rig.Host.Prefs.Settings.Set("screen.chatShape", "bubble");
@@ -285,7 +285,7 @@ namespace NyangTalk.Tests
             using (var rig = new UiRig("tip-click", 5))
             using (var f = SettingsWindowTests.Open(rig))
             {
-                f.ShowCategory("screen");
+                f.ShowCategory("look");
                 var choice = f.Editor("screen.theme");
                 var text = rig.Host.Prefs.L("tip.screen.theme");
                 A.Eq(text, f.Tips.Active(choice), "tooltip before the click");

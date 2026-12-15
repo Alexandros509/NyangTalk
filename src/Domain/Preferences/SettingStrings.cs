@@ -20,6 +20,11 @@ namespace NyangTalk.Domain.Preferences
             T("set.screen.sidebarCollapsed", "사이드바 접기", "Collapse sidebar", "サイドバーをたたむ");
             T("set.screen.tailBubble", "말풍선 꼬리 (모바일 메신저형)", "Bubble tail (mobile design)", "吹き出しのしっぽ(モバイル型)");
             T("set.chat.emoteDisplay", "이모티콘 표시", "Emote display", "エモート表示");
+            T("set.chat.emoteSize", "이모티콘 크기 (px)", "Emote size (px)", "エモートのサイズ (px)");
+            T("tip.chat.emoteSize", "이미지의 긴 쪽 크기예요. 원래 비율을 유지하며 16~64px로 바꿀 수 있어요. 이름으로 표시할 때는 적용되지 않아요.", "Sets the longer image edge from 16 to 64 px while preserving its aspect ratio. Does not apply when showing names.", "縦横比を保ち、画像の長辺を16～64pxに変更します。名前で表示する場合は適用されません。");
+            T("why.chat.emoteSize", "이름으로 표시하는 동안에는 이미지 크기가 적용되지 않아요.", "Image size does not apply while showing names.", "名前で表示している間は画像サイズが適用されません。");
+            T("group.emotePicture", "표시·크기", "Display & size", "表示・サイズ");
+            T("group.emoteGrouping", "묶기", "Grouping", "まとめ方");
             T("set.chat.emoteMode", "이모티콘 묶기", "Emote grouping", "エモートのまとめ方");
             T("set.chat.emoteWindow", "묶기 간격", "Grouping interval", "まとめる間隔");
             T("set.chat.hideMeows", "야옹 메시지 숨기기", "Hide meow messages", "ニャーメッセージを隠す");
@@ -167,6 +172,7 @@ namespace NyangTalk.Domain.Preferences
             T("preview.line6", "내 두 번째 줄", "My second line", "自分の2行目");
             T("preview.emote.heart", "하트", "Heart", "ハート");
             T("preview.emote.star", "별", "Star", "星");
+            T("preview.emote.mark", "느낌표", "Exclamation mark", "感嘆符");
             T("people.myAlias", "내 별명 정하기…", "Set my nickname…", "自分のニックネームを決める…");
             T("people.aliasList", "별명 목록 열기", "Open nickname list", "ニックネーム一覧を開く");
             T("people.rightClickHint", "대화 속 이름을 오른쪽 클릭하면 그 사람의 별명·색도 바꿀 수 있어요", "Right-click a name in the chat to change that person's nickname or colour", "会話の名前を右クリックすると、その人のニックネームや色も変えられます");

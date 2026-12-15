@@ -122,8 +122,7 @@ namespace NyangTalk.App.Rendering
                 else body = string.Join("  ", eg.Entries.Select(e => EmoteText(e, s)));
                 var first = eg.Entries[0];
                 bool multi = eg.Mode == EmoteGroupMode.AllOnOneLine;
-                var content = s.EmoteAsImage ? EmoteContent(eg, multi, s) : null;
-                var r = Message(RowKind.Emote, item, multi ? null : first.SenderId, multi ? "" : first.SenderName, !multi && eg.IsMine, eg.TimestampUtc, body, false, width, s, content);
+                var r = Message(RowKind.Emote, item, multi ? null : first.SenderId, multi ? "" : first.SenderName, !multi && eg.IsMine, eg.TimestampUtc, body, false, width, s, eg);
                 var names = string.Join(", ", eg.Entries.Select(e => EmoteName(e.EmoteId, s)).Distinct());
                 r.Tooltip = multi ? names : DisplayName.Format(first.SenderName, AliasOf(first.SenderId), s.NameMode) + " · " + names;
                 return r;
@@ -139,44 +138,80 @@ namespace NyangTalk.App.Rendering
         }
 
         /// <summary>Pictures with ×N when the game component made them; null when no entry has a picture (text is used).</summary>
-        private KeyValuePair<List<Part>, Size>? EmoteContent(EmoteGroupItem eg, bool multi, RenderStyle s)
+        private KeyValuePair<List<Part>, Size>? EmoteContent(EmoteGroupItem eg, bool multi, RenderStyle s, int maxWidth)
         {
             if (!eg.Entries.Any(e => { var i = EmoteOf(e.EmoteId); return i != null && ImageExists(i.File); })) return null;
             var parts = new List<Part>();
             var f = _m.Font(s, false, false);
-            int x = 0, h = 28;
+            maxWidth = Math.Max(1, maxWidth);
+            int imageSize = Math.Min(Math.Max(16, Math.Min(64, s.EmoteSize)), maxWidth);
+            int x = 0, y = 0, h = 0, totalWidth = 0;
+            var line = new List<KeyValuePair<List<Part>, Size>>();
+            Action flush = () =>
+            {
+                int left = 0;
+                foreach (var block in line)
+                {
+                    foreach (var part in block.Key) { var rect = part.Rect; rect.Offset(left, y + (h - block.Value.Height) / 2); part.Rect = rect; parts.Add(part); }
+                    left += block.Value.Width + 8;
+                }
+                totalWidth = Math.Max(totalWidth, x);
+                if (line.Count > 0) y += h + 6;
+                line.Clear(); x = 0; h = 0;
+            };
             foreach (var e in eg.Entries)
             {
-                if (x > 0) x += 8;
+                var blockParts = new List<Part>();
+                int bx = 0, bh = Math.Max(imageSize, f.Height);
+                string count = e.Count > 1 ? "×" + e.Count : "";
+                var cs = count.Length > 0 ? _m.Measure(count, f, maxWidth) : Size.Empty;
                 if (multi)
                 {
                     var n = DisplayName.Format(e.SenderName, AliasOf(e.SenderId), s.NameMode);
-                    var ns = _m.Measure(n, f, 400);
-                    parts.Add(new Part { Kind = PartKind.Text, Rect = new Rectangle(x, (h - ns.Height) / 2, ns.Width, ns.Height), Text = n });
-                    x += ns.Width + 4;
+                    var ns = _m.Measure(n, f, Math.Max(1, maxWidth - imageSize - cs.Width - 6));
+                    bh = Math.Max(bh, ns.Height);
+                    blockParts.Add(new Part { Kind = PartKind.Text, Rect = new Rectangle(bx, 0, ns.Width, ns.Height), Text = n });
+                    bx += ns.Width + 4;
                 }
                 var info = EmoteOf(e.EmoteId);
                 if (info != null && ImageExists(info.File))
                 {
-                    parts.Add(new Part { Kind = PartKind.Image, Rect = new Rectangle(x, 0, 28, 28), Text = info.File });
-                    x += 28;
+                    blockParts.Add(new Part { Kind = PartKind.Image, Rect = new Rectangle(bx, 0, imageSize, imageSize), Text = info.File });
+                    bx += imageSize;
                 }
                 else
                 {
                     var t = EmoteName(e.EmoteId, s);
-                    var ts = _m.Measure(t, f, 400);
-                    parts.Add(new Part { Kind = PartKind.Text, Rect = new Rectangle(x, (h - ts.Height) / 2, ts.Width, ts.Height), Text = t });
-                    x += ts.Width;
+                    var ts = _m.Measure(t, f, Math.Max(1, maxWidth - bx - cs.Width - 2));
+                    bh = Math.Max(bh, ts.Height);
+                    blockParts.Add(new Part { Kind = PartKind.Text, Rect = new Rectangle(bx, 0, ts.Width, ts.Height), Text = t });
+                    bx += ts.Width;
                 }
                 if (e.Count > 1)
                 {
-                    var c = "×" + e.Count;
-                    var cs = _m.Measure(c, f, 200);
-                    parts.Add(new Part { Kind = PartKind.Text, Rect = new Rectangle(x + 2, (h - cs.Height) / 2, cs.Width, cs.Height), Text = c });
-                    x += cs.Width + 2;
+                    bh = Math.Max(bh, cs.Height);
+                    blockParts.Add(new Part { Kind = PartKind.Text, Rect = new Rectangle(bx + 2, 0, cs.Width, cs.Height), Text = count });
+                    bx += cs.Width + 2;
                 }
+                if (bx > maxWidth)
+                {
+                    int by = 0; bx = 0;
+                    foreach (var part in blockParts)
+                    {
+                        var size = part.Kind == PartKind.Image ? part.Rect.Size : _m.Measure(part.Text, f, maxWidth);
+                        part.Rect = new Rectangle(0, by, size.Width, size.Height);
+                        by += size.Height + 4; bx = Math.Max(bx, size.Width);
+                    }
+                    bh = Math.Max(1, by - 4);
+                }
+                else foreach (var part in blockParts) { var rect = part.Rect; rect.Y = (bh - rect.Height) / 2; part.Rect = rect; }
+                if (x > 0 && x + 8 + bx > maxWidth) flush();
+                if (x > 0) x += 8;
+                line.Add(new KeyValuePair<List<Part>, Size>(blockParts, new Size(bx, bh)));
+                x += bx; h = Math.Max(h, bh);
             }
-            return new KeyValuePair<List<Part>, Size>(parts, new Size(x, h));
+            flush();
+            return new KeyValuePair<List<Part>, Size>(parts, new Size(totalWidth, Math.Max(1, y - 6)));
         }
 
         private string EmoteText(EmoteCount e, RenderStyle s)
@@ -326,8 +361,9 @@ namespace NyangTalk.App.Rendering
             bubbleText = RenderStyle.C(text);
         }
 
-        private Row Message(RowKind kind, TimelineItem item, string senderId, string senderName, bool mine, DateTime utc, string body, bool continuation, int width, RenderStyle s, KeyValuePair<List<Part>, Size>? content = null)
+        private Row Message(RowKind kind, TimelineItem item, string senderId, string senderName, bool mine, DateTime utc, string body, bool continuation, int width, RenderStyle s, EmoteGroupItem emotes = null)
         {
+            KeyValuePair<List<Part>, Size>? content = null;
             var r = new Row { Kind = kind, Key = item == null ? null : item.Key, Item = item, Mine = mine, SenderId = senderId, CopyText = body };
             var f = _m.Font(s, false, false);
             var fs = _m.Font(s, false, true);
@@ -368,6 +404,7 @@ namespace NyangTalk.App.Rendering
                 var hs = _m.Measure(head, fb, contentWidth);
                 int textLeft = contentLeft + hs.Width;
                 int textWidth = Math.Max(40, contentRight - textLeft);
+                if (emotes != null && s.EmoteAsImage) content = EmoteContent(emotes, emotes.Mode == EmoteGroupMode.AllOnOneLine, s, textWidth);
                 var compactLines = content.HasValue ? null : TextLayout.Wrap(body, f, textWidth);
                 var ts = content.HasValue ? content.Value.Value : TextLayout.Measure(compactLines, f);
                 int lineH = Math.Max(hs.Height, ts.Height);
@@ -391,6 +428,7 @@ namespace NyangTalk.App.Rendering
             if (timeBeside && !hideHead) maxBubble = Math.Min(maxBubble, Math.Max(40, contentWidth - timeSize.Width - 6));
             int bubblePadX = s.Shape == ChatShape.Card ? 10 : 9, bubblePadY = s.Shape == ChatShape.Card ? 7 : 6;
             int innerMax = maxBubble - 2 * bubblePadX;
+            if (emotes != null && s.EmoteAsImage) content = EmoteContent(emotes, emotes.Mode == EmoteGroupMode.AllOnOneLine, s, innerMax);
             var bodyLines = content.HasValue ? null : TextLayout.Wrap(body, f, innerMax);
             var textSize = content.HasValue ? content.Value.Value : TextLayout.Measure(bodyLines, f);
             int nameH = 0;
